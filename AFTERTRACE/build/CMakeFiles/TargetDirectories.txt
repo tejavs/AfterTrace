@@ -1,0 +1,12 @@
+E:/AFTERTRACE/build/CMakeFiles/enet.dir
+E:/AFTERTRACE/build/CMakeFiles/imgui.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceSim.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceNet.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceAsset.dir
+E:/AFTERTRACE/build/CMakeFiles/Aftertrace.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceTests.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceNetTests.dir
+E:/AFTERTRACE/build/CMakeFiles/AftertraceAssetTests.dir
+E:/AFTERTRACE/build/CMakeFiles/RUN_TESTS.dir
+E:/AFTERTRACE/build/CMakeFiles/ALL_BUILD.dir
+E:/AFTERTRACE/build/CMakeFiles/ZERO_CHECK.dir

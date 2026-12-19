@@ -1,0 +1,19 @@
+[15:17:48.154] AFTERTRACE 0.1.0-m7.3 starting
+[15:17:48.154] Config: loaded 90 values
+[15:17:48.302] GPU: NVIDIA GeForce GTX 1050 Ti (feature level B100)
+[15:17:48.604] Config: loaded 9 values
+[15:17:48.605] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[15:17:48.696] Map scene: 606 pieces, 676682 vertices, 383398 triangles, 23 materials
+[15:17:48.755] Character: mannequin loaded, 43 clips
+[15:17:49.136] Character: guns are held by Middle1.R
+[15:17:49.136] Character: 11/11 outfits loaded (438 ms)
+[15:17:49.139] Weapons: 3/3 gun models loaded
+[15:17:49.142] Client: connecting to 127.0.0.1:47615
+[15:17:49.211] Client: joined lobby as player 1
+[15:17:49.345] Map: 'Neon Rooftops' loaded, 0 boxes, 137 pieces, 77 solids, 8 spawns, 5 pickups
+[15:17:49.432] Map scene: 137 pieces, 582355 vertices, 543864 triangles, 9 materials
+[15:17:49.433] Match 1: Neon Rooftops
+[15:17:51.328] Pos: me (15.750, 0.050, 1.600) corrections 1
+[15:17:53.328] Pos: me (15.750, 0.050, 1.600) corrections 1
+[15:17:54.412] Screenshot saved
+[15:17:54.453] Clean shutdown

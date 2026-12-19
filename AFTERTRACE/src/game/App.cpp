@@ -1,0 +1,1618 @@
+#include "game/App.h"
+#include "asset/Obj.h"
+#include "core/Log.h"
+
+#include <imgui.h>
+#include <DirectXMath.h>
+#include <imgui_impl_dx11.h>
+#include <imgui_impl_win32.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+
+extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
+
+namespace at {
+
+using DirectX::XMFLOAT3;
+using DirectX::XMFLOAT4;
+
+namespace {
+
+constexpr float kPi = 3.14159265f;
+
+std::string toUtf8(const std::wstring& w) {
+    if (w.empty()) return {};
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(n, '\0');
+    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+bool fileExists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
+
+// Neon-on-navy palette shared by all screens.
+const ImVec4 kAccent(0.20f, 0.85f, 1.00f, 1.0f);
+const ImVec4 kAccentDim(0.10f, 0.45f, 0.60f, 1.0f);
+const ImVec4 kMagenta(1.00f, 0.30f, 0.85f, 1.0f);
+const ImVec4 kMuted(0.62f, 0.66f, 0.78f, 1.0f);
+const ImVec4 kGood(0.35f, 1.00f, 0.55f, 1.0f);
+const ImVec4 kWarn(1.00f, 0.70f, 0.25f, 1.0f);
+
+bool beginPanel(const char* id, float width, float height) {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(width, height), ImGuiCond_Always);
+    return ImGui::Begin(id, nullptr,
+                        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+}
+
+bool bigButton(const char* label, float width) {
+    return ImGui::Button(label, ImVec2(width, ImGui::GetFrameHeight() * 1.5f));
+}
+
+void heading(ImFont* font, const char* text) {
+    ImGui::PushFont(font, 40.0f);
+    ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
+    ImGui::TextUnformatted(text);
+    ImGui::PopStyleColor();
+    ImGui::PopFont();
+}
+
+} // namespace
+
+// ============================================================================ setup
+
+bool App::init(Config* config, Renderer* renderer, Window* window, Input* input, const std::wstring& baseDir,
+               const LaunchOptions& options) {
+    config_ = config;
+    renderer_ = renderer;
+    window_ = window;
+    input_ = input;
+    baseDir_ = baseDir;
+    options_ = options;
+    debugShowPlayers_ = options.debugPlayers;
+
+    if (!net_.init()) return false;
+    loadUserSettings();
+    if (!options_.name.empty()) snprintf(nameBuf_, sizeof(nameBuf_), "%s", options_.name.c_str());
+    if (options_.outfit >= 0) outfit_ = options_.outfit % kOutfitCount;
+
+    hostEcho_ = EchoSettings::fromConfig(*config_);
+    std::string menuMapFile = config_->getString("map.default", "ruins_courtyard.map");
+    if (!loadMap(mapPath(menuMapFile), menuMap_)) return false;
+    menuScene_ = scenes_.use(*renderer_, menuMap_);
+    // Without the character model the game still runs: echoes fall back to glowing box figures.
+    chars_.load(*renderer_, baseDir_ + L"assets\\models\\characters\\");
+    guns_.load(*renderer_, baseDir_ + L"assets\\models\\guns\\");
+    {
+        ModelData grenade;
+        std::string err;
+        if (loadObj(baseDir_ + L"assets\\models\\pickups\\Pickup_Tank.obj", grenade, err))
+            grenadeModel_ = renderer_->createModel(grenade);
+        else
+            logf("Grenade model: %s", err.c_str());
+    }
+    if (options_.loadoutA >= 0 && options_.loadoutB >= 0 && options_.loadoutA != options_.loadoutB &&
+        options_.loadoutA < kWeaponCount && options_.loadoutB < kWeaponCount)
+        loadout_ = {static_cast<uint8_t>(options_.loadoutA), static_cast<uint8_t>(options_.loadoutB)};
+
+    setupImGui();
+    window_->setMessageHook([](HWND h, UINT m, WPARAM w, LPARAM l) {
+        return ImGui_ImplWin32_WndProcHandler(h, m, w, l) != 0;
+    });
+
+    // First launch: open the guide (not for scripted test runs).
+    if (options_.howToPage >= 0) howTo_.open(options_.howToPage);
+    else if (!tutorialSeen_ && !options_.host && options_.join.empty()) howTo_.open();
+    if (options_.host) hostGame();
+    else if (!options_.join.empty()) joinGame(options_.join);
+    return true;
+}
+
+void App::shutdown() {
+    leaveSession();
+    browser_.stop();
+    window_->setMessageHook(nullptr);
+    ImGui_ImplDX11_Shutdown();
+    ImGui_ImplWin32_Shutdown();
+    ImGui::DestroyContext();
+}
+
+void App::setupImGui() {
+    IMGUI_CHECKVERSION();
+    ImGui::CreateContext();
+    ImGuiIO& io = ImGui::GetIO();
+    io.IniFilename = nullptr;  // no imgui.ini next to the exe
+    ImGui_ImplWin32_Init(window_->hwnd());
+    ImGui_ImplDX11_Init(renderer_->device(), renderer_->context());
+
+    uiScale_ = std::max(1.0f, ImGui_ImplWin32_GetDpiScaleForHwnd(window_->hwnd()));
+    wchar_t winDir[MAX_PATH] = {};
+    GetWindowsDirectoryW(winDir, MAX_PATH);
+    std::wstring fonts = std::wstring(winDir) + L"\\Fonts\\";
+    ImFont* body = nullptr;
+    if (fileExists(fonts + L"segoeui.ttf"))
+        body = io.Fonts->AddFontFromFileTTF(toUtf8(fonts + L"segoeui.ttf").c_str(), 20.0f);
+    if (!body) body = io.Fonts->AddFontDefault();
+    titleFont_ = fileExists(fonts + L"segoeuib.ttf")
+                     ? io.Fonts->AddFontFromFileTTF(toUtf8(fonts + L"segoeuib.ttf").c_str(), 44.0f)
+                     : body;
+
+    ImGuiStyle& style = ImGui::GetStyle();
+    ImGui::StyleColorsDark();
+    style.WindowRounding = 10;
+    style.FrameRounding = 6;
+    style.GrabRounding = 6;
+    style.WindowPadding = ImVec2(22, 20);
+    style.FramePadding = ImVec2(12, 7);
+    style.ItemSpacing = ImVec2(10, 10);
+    style.WindowBorderSize = 1;
+    ImVec4* c = style.Colors;
+    c[ImGuiCol_WindowBg] = ImVec4(0.03f, 0.04f, 0.10f, 0.92f);
+    c[ImGuiCol_PopupBg] = ImVec4(0.04f, 0.05f, 0.12f, 0.97f);
+    c[ImGuiCol_Border] = kAccentDim;
+    c[ImGuiCol_FrameBg] = ImVec4(0.08f, 0.10f, 0.20f, 1.0f);
+    c[ImGuiCol_FrameBgHovered] = ImVec4(0.12f, 0.16f, 0.30f, 1.0f);
+    c[ImGuiCol_FrameBgActive] = ImVec4(0.14f, 0.20f, 0.36f, 1.0f);
+    c[ImGuiCol_Button] = ImVec4(0.07f, 0.30f, 0.42f, 1.0f);
+    c[ImGuiCol_ButtonHovered] = ImVec4(0.10f, 0.48f, 0.64f, 1.0f);
+    c[ImGuiCol_ButtonActive] = ImVec4(0.14f, 0.62f, 0.80f, 1.0f);
+    c[ImGuiCol_Header] = ImVec4(0.10f, 0.30f, 0.42f, 1.0f);
+    c[ImGuiCol_HeaderHovered] = ImVec4(0.12f, 0.40f, 0.55f, 1.0f);
+    c[ImGuiCol_CheckMark] = kAccent;
+    c[ImGuiCol_TableHeaderBg] = ImVec4(0.06f, 0.09f, 0.18f, 1.0f);
+    c[ImGuiCol_Separator] = kAccentDim;
+    style.ScaleAllSizes(uiScale_);
+    style.FontScaleDpi = uiScale_;
+}
+
+std::wstring App::mapPath(const std::string& file) const {
+    return baseDir_ + L"assets\\maps\\" + std::wstring(file.begin(), file.end());
+}
+
+void App::loadUserSettings() {
+    Config user;
+    user.load(baseDir_ + L"user.cfg");
+    std::string fallback = "Player" + std::to_string(100 + GetTickCount() % 900);
+    snprintf(nameBuf_, sizeof(nameBuf_), "%s", user.getString("player.name", fallback).c_str());
+    snprintf(addressBuf_, sizeof(addressBuf_), "%s", user.getString("join.last_address", "").c_str());
+    outfit_ = user.getInt("player.outfit", static_cast<int>(GetTickCount() / 7 % kOutfitCount));
+    outfit_ = ((outfit_ % kOutfitCount) + kOutfitCount) % kOutfitCount;
+    const int a = user.getInt("player.weapon1", 0), b = user.getInt("player.weapon2", 1);
+    if (a != b && a >= 0 && b >= 0 && a < kWeaponCount && b < kWeaponCount)
+        loadout_ = {static_cast<uint8_t>(a), static_cast<uint8_t>(b)};
+    reduceFlashes_ = user.getInt("fx.reduce_flashes", 0) != 0;
+    tutorialSeen_ = user.getInt("ui.tutorial_seen", 0) != 0;
+    matchTips_ = user.getInt("ui.match_tips", 1) != 0;
+    matchMinutes_ = std::clamp(user.getInt("match.minutes", config_->getInt("match.duration_seconds", 360) / 60), 0, 30);
+}
+
+void App::saveUserSettings() {
+    std::ofstream out(baseDir_ + L"user.cfg");
+    out << "# AFTERTRACE player settings (written by the game)\n";
+    out << "player.name = " << net::sanitizeName(nameBuf_, "Player") << "\n";
+    out << "join.last_address = " << addressBuf_ << "\n";
+    out << "player.outfit = " << outfit_ << "\n";
+    out << "player.weapon1 = " << static_cast<int>(loadout_[0]) << "\n";
+    out << "player.weapon2 = " << static_cast<int>(loadout_[1]) << "\n";
+    out << "fx.reduce_flashes = " << (reduceFlashes_ ? 1 : 0) << "\n";
+    out << "ui.tutorial_seen = " << (tutorialSeen_ ? 1 : 0) << "\n";
+    out << "ui.match_tips = " << (matchTips_ ? 1 : 0) << "\n";
+    out << "match.minutes = " << matchMinutes_ << "\n";
+}
+
+// ============================================================================ sessions
+
+void App::hostGame() {
+    saveUserSettings();
+    leaveSession();
+    net::HostSettings hs;
+    hs.port = static_cast<uint16_t>(config_->getInt("net.game_port", net::kDefaultGamePort));
+    hs.discoveryPort = static_cast<uint16_t>(config_->getInt("net.discovery_port", net::kDefaultDiscoveryPort));
+    hs.maxPlayers = config_->getInt("net.max_players", net::kMaxPlayers);
+    hs.hostName = net::sanitizeName(nameBuf_, "Host");
+    hs.hostOutfit = static_cast<uint8_t>(outfit_);
+    hs.hostLoadout = loadout_;
+    host_ = std::make_unique<net::HostServer>();
+    std::string error;
+    if (!host_->start(hs, error)) {
+        host_.reset();
+        errorText_ = error;
+        screen_ = Screen::MainMenu;
+        return;
+    }
+    localAddresses_ = net::localIPv4Addresses();
+    // Maps the host can pick: every assets\maps\*.map that loads.
+    mapChoices_.clear();
+    mapChoice_ = 0;
+    const std::string wanted = options_.map.empty() ? config_->getString("map.default", "ruins_courtyard.map") : options_.map;
+    for (const std::string& file : listMaps(baseDir_ + L"assets\\maps\\")) {
+        MapData m;
+        if (!loadMap(mapPath(file), m)) continue;
+        if (file == wanted) mapChoice_ = static_cast<int>(mapChoices_.size());
+        mapChoices_.push_back({file, m.name.empty() ? file : m.name});
+    }
+    if (!mapChoices_.empty()) host_->setLobbyMapName(mapChoices_[static_cast<size_t>(mapChoice_)].second);
+    screen_ = Screen::Lobby;
+}
+
+void App::joinGame(const std::string& addressIn) {
+    saveUserSettings();
+    leaveSession();
+    std::string address = addressIn;
+    uint16_t port = static_cast<uint16_t>(config_->getInt("net.game_port", net::kDefaultGamePort));
+    size_t colon = address.find(':');
+    if (colon != std::string::npos) {
+        port = static_cast<uint16_t>(std::atoi(address.c_str() + colon + 1));
+        address.resize(colon);
+    }
+    client_ = std::make_unique<net::GameClient>();
+    std::string error;
+    if (!client_->connect(address, port, net::sanitizeName(nameBuf_, "Player"), error)) {
+        client_.reset();
+        errorText_ = error;
+        screen_ = Screen::MainMenu;
+        return;
+    }
+    client_->setOutfit(static_cast<uint8_t>(outfit_));
+    client_->setLoadout(loadout_);
+    browser_.stop();
+    connectingTo_ = address + ":" + std::to_string(port);
+    clientReady_ = false;
+    screen_ = Screen::Connecting;
+}
+
+void App::leaveSession(const std::string& error) {
+    setCaptured(false);
+    pauseOpen_ = false;
+    others_.clear();
+    if (host_) host_->stop();
+    host_.reset();
+    if (client_) client_->disconnect();
+    client_.reset();
+    screen_ = Screen::MainMenu;
+    if (!error.empty()) errorText_ = error;
+}
+
+void App::beginMatch(const net::MatchStart& start) {
+    std::wstring path = mapPath(start.mapFile);
+    std::string bytes;
+    if (!readMapBytes(path, bytes) || net::fnv1a(bytes.data(), bytes.size()) != start.mapHash || !loadMap(path, matchMap_)) {
+        logf("Match: map %s missing or different from the host's", start.mapFile.c_str());
+        if (client_) client_->fail(net::DisconnectReason::MapMismatch);
+        return;
+    }
+    matchWorld_.build(matchMap_.collisionBoxes());
+    matchScene_ = scenes_.use(*renderer_, matchMap_);
+    net::MatchStart localStart = start;
+    if (options_.lookYawDeg > -999) localStart.spawnYaw = options_.lookYawDeg * 3.14159265f / 180.0f;
+    local_.reset(localStart, &matchWorld_);
+    if (options_.lookPitchDeg != 0) local_.setPitch(options_.lookPitchDeg * 3.14159265f / 180.0f);
+    matchDebugPlayers_ = start.debugShowPlayers;
+    others_.clear();
+    grenadeViews_.clear();
+    snares_.clear();
+    revealed_.clear();
+    corpses_.clear();
+    corpseSeconds_ = std::clamp(config_->getFloat("combat.corpse_seconds", 3.0f), 0.0f, 10.0f);
+    pickupMask_ = 0;
+    echoView_.clear();
+    echoView_.setSettings(start.echo);
+    matchCombat_ = start.combat;
+    matchRules_ = start.rules;
+    matchPhase_ = start.rules.countdown > 0 ? net::MatchPhase::Countdown : net::MatchPhase::Playing;
+    phaseEndTick_ = 0;
+    showResults_ = false;
+    replay_ = {};
+    hud_.reset(start.combat, host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0));
+    hud_.setReduceFlashes(reduceFlashes_);
+    haveClock_ = false;
+    pauseOpen_ = false;
+    matchTicks_ = 0;
+    screen_ = Screen::Match;
+    if (window_->focused()) setCaptured(true);
+    logf("Match %u: %s", start.matchId, matchMap_.name.c_str());
+}
+
+void App::hostStartMatch() {
+    if (!host_) return;
+    std::string file = mapChoices_.empty() ? config_->getString("map.default", "ruins_courtyard.map")
+                                           : mapChoices_[static_cast<size_t>(mapChoice_)].first;
+    net::MatchRules rules;
+    rules.countdown = config_->getFloat("match.countdown_seconds", 3.0f);
+    rules.duration = options_.matchSeconds >= 0 ? options_.matchSeconds : matchMinutes_ * 60.0f;
+    rules.suddenDeath = config_->getFloat("match.sudden_death_seconds", 60.0f);
+    host_->setMatchRules(rules);
+    std::string error;
+    host_->setTestGrenades(options_.testGrenades);
+    if (!host_->startMatch(file, mapPath(file), MoveParams::fromConfig(*config_), hostEcho_,
+                           CombatParams::fromConfig(*config_), debugShowPlayers_, error)) {
+        errorText_ = error;
+        return;
+    }
+    beginMatch(host_->matchStartFor(net::HostServer::kLocalId));
+}
+
+void App::hostReturnToLobby() {
+    if (!host_) return;
+    host_->returnToLobby();
+    setCaptured(false);
+    pauseOpen_ = false;
+    screen_ = Screen::Lobby;
+}
+
+void App::setCaptured(bool captured) {
+    input_->setCaptured(window_->hwnd(), captured);
+    ImGuiIO& io = ImGui::GetIO();
+    if (captured) io.ConfigFlags |= ImGuiConfigFlags_NoMouse;
+    else io.ConfigFlags &= ~ImGuiConfigFlags_NoMouse;
+}
+
+// ============================================================================ per frame
+
+void App::frame() {
+    const double now = net::nowSeconds();
+
+    // Networking
+    if (host_) {
+        host_->service();
+        if (options_.autoStartPlayers > 0 && screen_ == Screen::Lobby &&
+            host_->lobby().players.size() >= static_cast<size_t>(options_.autoStartPlayers) &&
+            host_->allClientsReady())
+            hostStartMatch();
+    }
+    if (client_) {
+        client_->service();
+        using CS = net::GameClient::State;
+        if (client_->state() == CS::Disconnected) {
+            leaveSession(net::describe(client_ ? client_->reason() : net::DisconnectReason::None));
+        } else {
+            if (screen_ == Screen::Connecting && client_->state() == CS::Lobby) {
+                screen_ = Screen::Lobby;
+                if (options_.autoReady) {
+                    clientReady_ = true;
+                    client_->setReady(true);
+                }
+            }
+            net::MatchStart start;
+            if (client_->takeMatchStart(start)) beginMatch(start);
+            if (client_ && client_->takeReturnToLobby()) {
+                setCaptured(false);
+                pauseOpen_ = false;
+                clientReady_ = false;
+                screen_ = Screen::Lobby;
+            }
+        }
+    }
+    if (screen_ == Screen::Join) browser_.service(now);
+
+    if (input_->pressed(VK_F3) && (screen_ == Screen::Lobby || screen_ == Screen::Match)) {
+        echoPanelOpen_ = !echoPanelOpen_;
+        if (echoPanelOpen_ && screen_ == Screen::Match) setCaptured(false);  // free the mouse for the sliders
+    }
+
+    // Match input: mouse capture, pause menu, look, jump
+    if (screen_ == Screen::Match) {
+        if (howTo_.isOpen()) {
+            // The guide handles Esc itself (closes, back to the pause menu).
+        } else if (showResults_) {
+            if (input_->captured()) setCaptured(false);  // the results screen needs the mouse
+        } else if (input_->pressed(VK_ESCAPE)) {
+            if (pauseOpen_) {
+                pauseOpen_ = false;
+                setCaptured(true);
+            } else {
+                pauseOpen_ = true;
+                setCaptured(false);
+            }
+        } else if (!input_->captured() && !pauseOpen_ && window_->focused() && input_->pressed(VK_LBUTTON) &&
+                   !ImGui::GetIO().WantCaptureMouse) {
+            setCaptured(true);
+            local_.blockFireUntilRelease();  // the click that grabs the mouse is not a shot
+        }
+        if (input_->captured()) {
+            local_.look(*input_, config_->getFloat("input.mouse_sensitivity", 0.0022f));
+            if (input_->pressed(VK_SPACE)) local_.queueJump();
+            if (input_->pressed('1')) local_.selectSlot(0);
+            if (input_->pressed('2')) local_.selectSlot(1);
+            if (input_->pressed('Q') || input_->wheel() != 0) local_.toggleSlot();
+            if (input_->pressed('E')) local_.queueAbility(net::kButtonScan);
+            if (input_->pressed('F')) local_.queueAbility(net::kButtonClone);
+            if (input_->pressed('G')) local_.queueAbility(net::kButtonGrenade);
+        }
+    } else if (input_->captured()) {
+        setCaptured(false);
+    }
+}
+
+void App::tick(float dt) {
+    if (screen_ != Screen::Match) {
+        if (host_) host_->tick(dt);
+        return;
+    }
+    const bool active = ((input_->captured() && !pauseOpen_) || options_.autoWalk) && !inputFrozen();
+    Input scripted;
+    if (options_.autoWalk) scripted.onKey('W', true);
+    if (options_.autoFire) scripted.onKey(VK_LBUTTON, true);
+    if (options_.autoScanAt >= 0 && matchTicks_ == static_cast<uint32_t>(options_.autoScanAt * kTickRate))
+        local_.queueAbility(net::kButtonScan);
+    if (options_.autoCloneAt >= 0 && matchTicks_ == static_cast<uint32_t>(options_.autoCloneAt * kTickRate))
+        local_.queueAbility(net::kButtonClone);
+    if (options_.autoGrenadeAt >= 0 && matchTicks_ == static_cast<uint32_t>(options_.autoGrenadeAt * kTickRate))
+        local_.queueAbility(net::kButtonGrenade);
+    if (options_.testHitsAt >= 0) {  // HUD check only: the host decided nothing here
+        const uint32_t t0 = static_cast<uint32_t>(options_.testHitsAt * kTickRate);
+        const struct { float at; uint8_t flags, damage; } fake[] = {
+            {0.0f, 1, 18}, {0.15f, 1, 18}, {0.8f, 1 | 4, 54}, {1.6f, 1 | 2, 30}};
+        for (const auto& f : fake)
+            if (matchTicks_ == t0 + static_cast<uint32_t>(f.at * kTickRate)) {
+                hud_.onHitConfirm({f.flags, f.damage});
+                if (f.flags & 2) {  // and a fallen body 4 m ahead, facing you
+                    net::KillInfo k;
+                    k.victim = 1;
+                    k.pos = local_.state().pos + aimDirection(local_.yaw(), 0) * 4.0f;
+                    k.yaw = local_.yaw() + 3.14159265f;
+                    addCorpse(k);
+                }
+            }
+    }
+    const bool useScript = options_.autoWalk || options_.autoFire;
+    const bool scriptedAbility = options_.autoScanAt >= 0 || options_.autoCloneAt >= 0 || options_.autoGrenadeAt >= 0;
+    net::InputCmd cmd =
+        local_.step(useScript ? scripted : *input_, active || ((options_.autoFire || scriptedAbility) && !inputFrozen()), dt);
+    if (local_.takeFired()) {
+        // Our own shot shows at once (prediction); the host decides what it hit.
+        const PlayerState& st = local_.state();
+        const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+        const int weapon = st.weapons.weapon();
+        shotDirections(matchCombat_.weapons[static_cast<size_t>(weapon)], cmd.yaw, cmd.pitch,
+                       shotSeed(me, st.weapons.shots), shotDirs_);
+        const Camera cam = local_.camera(1.0f, config_->getFloat("render.fov", 90.0f));
+        const Vec3 eye{cam.pos.x, cam.pos.y, cam.pos.z};
+        hud_.onLocalShot(weapon, guns_.firstPersonMuzzle(cam, hud_.gunPose(st.weapons)), eye, shotDirs_, matchWorld_);
+    }
+    hud_.update(dt, lengthXZ(local_.state().vel), local_.state().grounded);
+
+    // Every 2 s, log positions so host and client logs can be compared after a test session.
+    if (++matchTicks_ % 120 == 0) {
+        const Vec3 p = local_.state().pos;
+        logf("Pos: me (%.3f, %.3f, %.3f) corrections %u", p.x, p.y, p.z, local_.corrections());
+        if (host_)
+            for (const net::PlayerSnapshot& s : host_->livePositions())
+                logf("Pos: host sees player %u at (%.3f, %.3f, %.3f)", s.id, s.pos.x, s.pos.y, s.pos.z);
+    }
+
+    if (host_) {
+        host_->submitLocalInput(cmd);
+        host_->tick(dt);
+        const net::Snapshot snap = host_->snapshotFor(net::HostServer::kLocalId);
+        local_.reconcile(snap, dt);
+        matchPhase_ = snap.phase;
+        phaseEndTick_ = snap.phaseEndTick;
+        if (host_->takeLocalResult(result_)) {
+            showResults_ = true;
+            pauseOpen_ = false;
+        }
+        hud_.setStatus(snap.health, snap.spawnProtected, snap.respawnTicks, snap.self.alive);
+        applyGrenadeState(snap, net::nowSeconds(), dt);
+        pollCombatEvents();
+        for (Echo& e : host_->takeLocalEchoes()) echoView_.add(std::move(e));
+        if (matchDebugPlayers_) {
+            std::vector<OtherView> next;
+            for (const net::PlayerSnapshot& p : host_->livePositions())
+                if (p.id != net::HostServer::kLocalId) {
+                    OtherView v{p.id, p.pos, p.pos, 0};
+                    trackMotion(v, others_, dt);
+                    next.push_back(v);
+                }
+            others_ = next;
+        }
+    } else if (client_) {
+        client_->sendInput(cmd);
+        for (Echo& e : client_->takeEchoes()) echoView_.add(std::move(e));
+        EchoSettings es;
+        if (client_->takeEchoSettings(es)) echoView_.setSettings(es);
+        net::Snapshot snap;
+        pollCombatEvents();
+        if (client_->takeMatchResult(result_)) {
+            showResults_ = true;
+            pauseOpen_ = false;
+        }
+        if (client_->takeSnapshot(snap)) {
+            local_.reconcile(snap, dt);
+            matchPhase_ = snap.phase;
+            phaseEndTick_ = snap.phaseEndTick;
+            hud_.setStatus(snap.health, snap.spawnProtected, snap.respawnTicks, snap.self.alive);
+            const double now = net::nowSeconds();
+            // Host clock estimate: follow the fastest-arriving snapshots, drift slowly otherwise.
+            const double sample = static_cast<double>(snap.serverTick) - now * kTickRate;
+            if (!haveClock_ || sample > clockOffsetTicks_) clockOffsetTicks_ = sample;
+            else clockOffsetTicks_ += (sample - clockOffsetTicks_) * 0.02;
+            haveClock_ = true;
+            applyGrenadeState(snap, now, net::kSnapshotEveryTicks / 60.0f);
+            std::vector<OtherView> next;
+            for (const net::PlayerSnapshot& p : snap.others) {
+                OtherView v{p.id, p.pos, p.pos, now};
+                for (const OtherView& o : others_) {
+                    if (o.id != p.id) continue;
+                    float t = static_cast<float>(std::clamp((now - o.received) / (net::kSnapshotEveryTicks / 60.0), 0.0, 1.0));
+                    v.prev = lerp(o.prev, o.current, t);
+                }
+                trackMotion(v, others_, net::kSnapshotEveryTicks / 60.0f);
+                next.push_back(v);
+            }
+            others_ = next;
+        }
+    }
+}
+
+// ============================================================================ rendering
+
+void App::applyGrenadeState(const net::Snapshot& snap, double now, float dt) {
+    pickupMask_ = snap.pickups;
+    snares_ = snap.snares;
+    local_.setSnares(snares_);
+    auto blend = [&](double received) {
+        return host_ ? 1.0f
+                     : static_cast<float>(std::clamp((now - received) / (net::kSnapshotEveryTicks / 60.0), 0.0, 1.0));
+    };
+    std::vector<GrenadeView> grenades;
+    for (const GrenadeShot& g : snap.grenades) {
+        GrenadeView v{g.id, g.owner, g.pos, g.pos, now};
+        for (const GrenadeView& o : grenadeViews_)
+            if (o.id == g.id) v.prev = lerp(o.prev, o.current, blend(o.received));
+        grenades.push_back(v);
+    }
+    grenadeViews_ = grenades;
+    std::vector<OtherView> revealed;
+    for (const net::PlayerSnapshot& p : snap.revealed) {
+        OtherView v{p.id, p.pos, p.pos, now};
+        for (const OtherView& o : revealed_)
+            if (o.id == p.id) v.prev = lerp(o.prev, o.current, blend(o.received));
+        trackMotion(v, revealed_, dt);
+        revealed.push_back(v);
+    }
+    revealed_ = revealed;
+}
+
+// Pick-ups on the map, grenades in flight, Snare zones (dome + shrinking timer ring) and the players
+// standing in them (drawn live, solid, in their colour, with a marker over the head).
+void App::renderGrenades(float nowTick, float timeSeconds, std::vector<FxVertex>& out) {
+    const XMFLOAT4 amber{1.0f, 0.55f, 0.12f, 1.0f};
+    const double now = net::nowSeconds();
+    auto modelAt = [&](Vec3 p, float scale, float yaw) {
+        if (grenadeModel_ < 0) return;
+        DirectX::XMFLOAT4X4 w;
+        DirectX::XMStoreFloat4x4(&w, DirectX::XMMatrixScaling(scale, scale, scale) * DirectX::XMMatrixRotationY(yaw) *
+                                         DirectX::XMMatrixTranslation(p.x, p.y, p.z));
+        ModelStyle style;
+        style.emissive = 0.35f;
+        renderer_->drawModelStatic(grenadeModel_, w, style);
+    };
+    for (size_t i = 0; i < matchMap_.pickups.size() && i < 32; ++i) {
+        if (!(pickupMask_ & (1u << i))) continue;
+        const Vec3 at{matchMap_.pickups[i].x, matchMap_.pickups[i].y, matchMap_.pickups[i].z};
+        const float bob = 0.08f * std::sin(timeSeconds * 2.4f + static_cast<float>(i));
+        modelAt(at + Vec3{0, 0.35f + bob, 0}, 1.9f, timeSeconds * 1.3f + static_cast<float>(i));
+        fx::addRing(out, at, 0.55f + 0.05f * std::sin(timeSeconds * 3.0f), 0.08f, {amber.x, amber.y, amber.z, 0.8f});
+        fx::addBox(out, at + Vec3{0, 1.4f, 0}, {0.05f, 2.8f, 0.05f}, 0, {amber.x, amber.y, amber.z, 0.35f}, 5.0f);
+    }
+    for (const GrenadeView& g : grenadeViews_) {
+        const float t = host_ ? 1.0f
+                              : static_cast<float>(std::clamp((now - g.received) / (net::kSnapshotEveryTicks / 60.0), 0.0, 1.0));
+        const Vec3 p = lerp(g.prev, g.current, t);
+        modelAt(p + Vec3{0, -0.2f, 0}, 1.4f, timeSeconds * 9.0f);
+        fx::addBox(out, p, {0.18f, 0.18f, 0.18f}, timeSeconds * 5.0f, {amber.x, amber.y, amber.z, 0.9f}, 5.0f);
+    }
+    const float radius = matchCombat_.grenadeRadius;
+    for (const SnareZone& z : snares_) {
+        const float total = static_cast<float>(z.endTick - z.startTick);
+        const float age = nowTick - static_cast<float>(z.startTick);
+        const float left = std::clamp(1.0f - age / std::max(total, 1.0f), 0.0f, 1.0f);
+        const float grow = std::clamp(age / 12.0f, 0.15f, 1.0f);              // expands over 0.2 s
+        const float fade = std::clamp((static_cast<float>(z.endTick) - nowTick) / 45.0f, 0.0f, 1.0f);
+        const float flash = std::clamp(1.0f - age / 20.0f, 0.0f, 1.0f);       // bright burst
+        fx::addDome(out, z.center, radius * grow, {amber.x, amber.y, amber.z, (0.55f + flash) * fade});
+        Vec3 ground = z.center;
+        fx::addRing(out, ground, radius * grow, 0.18f, {amber.x, amber.y, amber.z, 0.9f * fade});
+        // Timer: a second ring shrinks to the centre as the zone runs out.
+        fx::addRing(out, ground, std::max(0.05f, radius * left), 0.1f, {1.0f, 0.9f, 0.6f, 0.9f * fade});
+    }
+    for (const OtherView& o : revealed_) {
+        const float t = host_ ? 1.0f
+                              : static_cast<float>(std::clamp((now - o.received) / (net::kSnapshotEveryTicks / 60.0), 0.0, 1.0));
+        const Vec3 p = lerp(o.prev, o.current, t);
+        const XMFLOAT3 c = playerColor(o.id);
+        if (chars_.loaded()) {
+            ModelStyle style;
+            style.tint = {0.4f + c.x * 0.6f, 0.4f + c.y * 0.6f, 0.4f + c.z * 0.6f, 1};
+            style.emissive = 0.45f;
+            chars_.draw(*renderer_, outfitOf(o.id), p, o.yaw, o.speed > 0.6f ? CharAnim::Jog : CharAnim::Idle,
+                        timeSeconds, style);
+        } else {
+            BoxInstance b;
+            b.center = {p.x, p.y + 0.9f, p.z};
+            b.size = {0.7f, 1.8f, 0.7f};
+            b.color = {c.x, c.y, c.z, 1.0f};
+            b.glow = 1.5f;
+            renderer_->drawBoxes({b});
+        }
+        // Marker over the head: a spinning diamond in the player's colour.
+        fx::addBox(out, p + Vec3{0, 2.45f + 0.08f * std::sin(timeSeconds * 4.0f), 0}, {0.4f, 0.4f, 0.4f},
+                   timeSeconds * 2.0f + 0.785f, {c.x, c.y, c.z, 1.0f}, 5.0f);
+        fx::addBox(out, p + Vec3{0, 1.0f, 0}, {0.9f, 2.0f, 0.9f}, o.yaw, {c.x, c.y, c.z, 0.35f}, 1.0f);  // glow shell
+        fx::addRing(out, p, 0.6f, 0.07f, {c.x, c.y, c.z, 0.8f});
+    }
+}
+
+void App::addCorpse(const net::KillInfo& k) {
+    if (corpseSeconds_ <= 0) return;
+    corpses_.erase(std::remove_if(corpses_.begin(), corpses_.end(), [&](const CorpseView& c) { return c.id == k.victim; }),
+                   corpses_.end());
+    corpses_.push_back({k.victim, k.pos, k.yaw, net::nowSeconds()});
+}
+
+// An eliminated player's real body: solid where they fell for combat.corpse_seconds, playing the death
+// animation once, then it dissolves into a hologram in their colour and sinks away.
+void App::renderCorpses(std::vector<FxVertex>& out) {
+    constexpr float kDissolve = 0.8f;
+    const double now = net::nowSeconds();
+    corpses_.erase(std::remove_if(corpses_.begin(), corpses_.end(),
+                                  [&](const CorpseView& c) { return now - c.born > corpseSeconds_ + kDissolve; }),
+                   corpses_.end());
+    for (const CorpseView& c : corpses_) {
+        const float age = static_cast<float>(now - c.born);
+        const XMFLOAT3 col = playerColor(c.id);
+        const int outfit = outfitOf(c.id);
+        if (!chars_.loaded()) {
+            if (age > corpseSeconds_) continue;
+            BoxInstance b;
+            b.center = {c.pos.x, c.pos.y + 0.2f, c.pos.z};
+            b.size = {0.7f, 0.4f, 1.8f};
+            b.color = {col.x, col.y, col.z, 1.0f};
+            renderer_->drawBoxes({b});
+            continue;
+        }
+        const float len = chars_.clipLength(outfit, CharAnim::Death);
+        const float animTime = len > 0.05f ? std::min(age, len - 0.02f) : 0.0f;  // play once, hold the last pose
+        ModelStyle style;
+        if (age <= corpseSeconds_) {
+            // Solid. A short flash in the player's colour as they fall, so it reads as "just went down".
+            const float flash = std::clamp(1.0f - age / 0.5f, 0.0f, 1.0f);
+            style.tint = {1.0f + col.x * flash, 1.0f + col.y * flash, 1.0f + col.z * flash, 1.0f};
+            style.emissive = 0.15f + 0.4f * flash;
+            chars_.draw(*renderer_, outfit, c.pos, c.yaw, CharAnim::Death, animTime, style);
+        } else {
+            const float t = std::clamp((age - corpseSeconds_) / kDissolve, 0.0f, 1.0f);
+            style.mode = ModelStyle::Hologram;
+            style.tint = {col.x, col.y, col.z, 0.9f * (1.0f - t)};
+            style.pattern = 1.0f;
+            chars_.draw(*renderer_, outfit, c.pos - Vec3{0, 0.35f * t, 0}, c.yaw, CharAnim::Death, animTime, style);
+            fx::addRing(out, c.pos + Vec3{0, 0.03f, 0}, 0.5f + 0.9f * t, 0.08f, {col.x, col.y, col.z, 0.7f * (1.0f - t)});
+        }
+    }
+}
+
+void App::trackMotion(OtherView& v, const std::vector<OtherView>& old, float dt) {
+    for (const OtherView& o : old) {
+        if (o.id != v.id) continue;
+        Vec3 d = v.current - o.current;
+        float sp = dt > 0 ? lengthXZ(d) / dt : 0.0f;
+        v.speed = o.speed + (sp - o.speed) * 0.3f;
+        v.yaw = o.yaw;
+        if (lengthXZ(d) > 0.01f) {
+            float target = std::atan2(d.x, d.z);
+            float diff = std::remainder(target - o.yaw, 2.0f * kPi);
+            v.yaw = o.yaw + diff * 0.35f;
+        }
+        return;
+    }
+}
+
+void App::drawFigures(const std::vector<EchoFigure>& figures, bool depthTest) {
+    for (const EchoFigure& f : figures) {
+        ModelStyle style;
+        style.mode = ModelStyle::Hologram;
+        style.tint = f.color;
+        style.pattern = f.pattern;
+        style.depthTest = depthTest && !f.throughWalls;
+        HeldGun gun;
+        if (f.weapon >= 0 && guns_.loaded(f.weapon)) {
+            gun.handle = guns_.handle(f.weapon);
+            XMStoreFloat4x4(&gun.local, guns_.held(f.weapon));
+        }
+        chars_.draw(*renderer_, f.outfit, f.pos, f.yaw, f.anim, f.animTime, style, CharAnim::Count, 0, 0,
+                    gun.handle >= 0 ? &gun : nullptr);
+    }
+}
+
+// Menu: three runners circle the arena, each trailed by fading afterimages of where they were.
+void App::renderMenuBackdrop(float timeSeconds, const Camera& cam) {
+    if (!chars_.loaded()) return;
+    (void)cam;
+    std::vector<EchoFigure> figs;
+    std::vector<FxVertex> glow;
+    const int outfits[3] = {9, 7, 6};
+    for (int i = 0; i < 3; ++i) {
+        const float radius = 6.4f + 0.6f * static_cast<float>(i);  // around the raised centre
+        const float speed = 0.42f / radius * 7.0f;  // angular speed for ~2.9 m/s... scaled to look calm
+        const float base = timeSeconds * speed + static_cast<float>(i) * 2.1f;
+        const XMFLOAT3 c = playerColor(static_cast<uint8_t>(i));
+        for (int k = 0; k < 4; ++k) {  // k = 0 is the newest afterimage
+            const float ang = base - static_cast<float>(k) * 0.32f - 0.25f;
+            Vec3 p{std::sin(ang) * radius, 0, std::cos(ang) * radius};
+            EchoFigure f;
+            f.pos = p;
+            f.yaw = ang + kPi * 0.5f;  // tangent to the circle, running anticlockwise seen from above
+            f.anim = CharAnim::Jog;
+            f.animTime = timeSeconds * 0.6f + static_cast<float>(i);
+            f.color = {c.x, c.y, c.z, 0.85f * (1.0f - static_cast<float>(k) * 0.24f)};
+            f.outfit = outfits[i];
+            figs.push_back(f);
+        }
+        std::vector<Vec3> trail;
+        for (int s = 0; s <= 24; ++s) {
+            const float ang = base - 1.3f + static_cast<float>(s) * (1.3f / 24.0f) - 0.25f;
+            trail.push_back({std::sin(ang) * radius, 0, std::cos(ang) * radius});
+        }
+        fx::addGroundRibbon(glow, trail, 0.3f, c, 0.0f, 0.7f, 2.0f);
+    }
+    renderer_->drawFx(glow);
+    drawFigures(figs);
+}
+
+// Lobby: the outfit you picked stands to the right of the lobby panel, lit, idling; the other players'
+// picks stand behind as holograms.
+void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
+    if (!chars_.loaded()) return;
+    const Vec3 spot{cam.pos.x + 2.75f, 0.0f, cam.pos.z + 4.2f};
+    ModelStyle lit;
+    lit.emissive = 0.08f;
+    const int anim = options_.previewAnim > 0 && options_.previewAnim < static_cast<int>(CharAnim::Count)
+                         ? options_.previewAnim : static_cast<int>(CharAnim::PistolIdle);
+    // Your character holds your first weapon.
+    HeldGun gun;
+    if (guns_.loaded(loadout_[0])) {
+        gun.handle = guns_.handle(loadout_[0]);
+        XMStoreFloat4x4(&gun.local, guns_.held(loadout_[0]));
+    }
+    // Testing: --look-yaw turns the preview character to check it from other sides.
+    const float yaw = options_.lookYawDeg > -999 ? options_.lookYawDeg * kPi / 180.0f : kPi + 0.45f;
+    chars_.draw(*renderer_, outfit_, spot, yaw, static_cast<CharAnim>(anim), timeSeconds, lit, CharAnim::Count,
+                0, 0, gun.handle >= 0 ? &gun : nullptr);
+
+    const net::LobbyInfo* info = host_ ? &host_->lobby() : (client_ ? &client_->lobby() : nullptr);
+    const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 255);
+    if (!info) return;
+    std::vector<EchoFigure> figs;
+    int n = 0;
+    for (const net::LobbyPlayer& p : info->players) {
+        if (p.id == me) continue;
+        EchoFigure f;
+        const float side = (n % 2 == 0 ? 1.0f : -1.0f) * (1.2f + 0.9f * static_cast<float>(n / 2));
+        f.pos = {spot.x + side, 0.0f, spot.z + 3.0f + 0.8f * static_cast<float>(n / 2)};
+        f.yaw = kPi + 0.2f * side;
+        f.anim = CharAnim::PistolIdle;
+        f.animTime = timeSeconds + static_cast<float>(p.id) * 0.7f;
+        f.weapon = p.loadout[0] < kWeaponCount ? p.loadout[0] : -1;
+        const XMFLOAT3 c = playerColor(p.id);
+        f.color = {c.x, c.y, c.z, 0.8f};
+        f.outfit = p.outfit;
+        figs.push_back(f);
+        ++n;
+    }
+    drawFigures(figs);
+}
+
+int App::outfitOf(uint8_t playerId) const {
+    const net::LobbyInfo* info = host_ ? &host_->lobby() : (client_ ? &client_->lobby() : nullptr);
+    if (info)
+        for (const net::LobbyPlayer& p : info->players)
+            if (p.id == playerId) return p.outfit < kOutfitCount ? p.outfit : -1;
+    return -1;
+}
+
+void App::setOutfit(int outfit) {
+    outfit_ = ((outfit % kOutfitCount) + kOutfitCount) % kOutfitCount;
+    if (host_) host_->setLocalOutfit(static_cast<uint8_t>(outfit_));
+    if (client_) client_->setOutfit(static_cast<uint8_t>(outfit_));
+    saveUserSettings();
+}
+
+void App::setLoadout(int slot, int weapon) {
+    if (slot < 0 || slot > 1 || weapon < 0 || weapon >= kWeaponCount || weapon == loadout_[static_cast<size_t>(slot ^ 1)])
+        return;
+    loadout_[static_cast<size_t>(slot)] = static_cast<uint8_t>(weapon);
+    if (host_) host_->setLocalLoadout(loadout_);
+    if (client_) client_->setLoadout(loadout_);
+    saveUserSettings();
+}
+
+std::string App::playerName(uint8_t id) const {
+    const net::LobbyInfo* info = host_ ? &host_->lobby() : (client_ ? &client_->lobby() : nullptr);
+    if (info)
+        for (const net::LobbyPlayer& p : info->players)
+            if (p.id == id) return p.name;
+    if (id < knownNames_.size() && !knownNames_[id].empty()) return knownNames_[id];
+    return "Player " + std::to_string(id + 1);
+}
+
+void App::updateKillerReplay() {
+    const double now = net::nowSeconds();
+    const float dt = replay_.lastTime > 0 ? static_cast<float>(std::min(0.1, now - replay_.lastTime)) : 0.0f;
+    replay_.lastTime = now;
+    const bool dead = !local_.state().alive || !hud_.alive();
+    if (!dead) {
+        replay_.active = false;
+        return;
+    }
+    if (!replay_.active) {
+        // Just died: collect the killer's echoes shown in the 6 s before.
+        replay_.active = true;
+        replay_.killer = hud_.lastKiller();
+        replay_.deathTick = serverNowTick(0.0f);
+        replay_.deathPos = local_.state().pos;
+        replay_.camYaw = local_.yaw();
+        replay_.camPitch = local_.pitch();
+        replay_.echoes.clear();
+        const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+        if (replay_.killer >= 0 && replay_.killer < 255 && replay_.killer != me)
+            replay_.echoes = echoView_.shownBetween(static_cast<uint8_t>(replay_.killer),
+                                                    replay_.deathTick - 6.0f * kTickRate, replay_.deathTick);
+        hud_.setReplay(static_cast<int>(replay_.echoes.size()));
+        // Replay at most the 6 most recent clues, so a burst of shots from one spot stays readable.
+        if (replay_.echoes.size() > 6) replay_.echoes.erase(replay_.echoes.begin(), replay_.echoes.end() - 6);
+    }
+    // Turn the camera towards the echo being replayed.
+    if (replay_.echoes.empty()) return;
+    const float t = (serverNowTick(0.0f) - replay_.deathTick) / kTickRate;
+    const size_t n = replay_.echoes.size();
+    const size_t i = std::min(n - 1, static_cast<size_t>(std::max(0.0f, t - 0.3f) / 2.2f * static_cast<float>(n)));
+    const Vec3 eye = replay_.deathPos + Vec3{0, 1.6f + 0.8f, 0};
+    const Vec3 d = replay_.echoes[i].pos + Vec3{0, 1.0f, 0} - eye;
+    const float wantYaw = std::atan2(d.x, d.z);
+    const float wantPitch = std::atan2(d.y, std::max(0.1f, lengthXZ(d)));
+    const float k = 1.0f - std::exp(-dt * 4.0f);
+    replay_.camYaw += std::remainder(wantYaw - replay_.camYaw, 2.0f * kPi) * k;
+    replay_.camPitch += (wantPitch - replay_.camPitch) * k;
+}
+
+void App::buildKillerReplay(float nowTick, std::vector<FxVertex>& xray, std::vector<EchoFigure>& figures) {
+    const size_t n = replay_.echoes.size();
+    if (n == 0) return;
+    // Over ~2.2 s the echoes appear one after another, oldest first, joined by a dashed line.
+    const float t = (nowTick - replay_.deathTick) / kTickRate - 0.3f;
+    const XMFLOAT3 rgb = playerColor(static_cast<uint8_t>(replay_.killer));
+    const Vec3 eye = replay_.deathPos + Vec3{0, 2.4f, 0};
+    for (size_t i = 0; i < n; ++i) {
+        const float appear = 2.2f * static_cast<float>(i) / static_cast<float>(n);
+        if (t < appear) break;
+        const Echo& e = replay_.echoes[i];
+        const float a = std::clamp((t - appear) * 4.0f, 0.0f, 1.0f) * 0.85f;
+        if (i > 0) {
+            std::vector<Vec3> link{replay_.echoes[i - 1].pos + Vec3{0, 0.1f, 0}, e.pos + Vec3{0, 0.1f, 0}};
+            fx::addFacingRibbon(xray, link, 0.08f, eye, rgb, a * 0.8f, 3.0f);
+        }
+        if (e.type == EchoType::Shot && e.path.size() >= 2 && i + 2 >= n)  // tracers of the last two shots only
+            for (size_t k = 1; k < e.path.size(); ++k) {
+                std::vector<Vec3> line{e.path[0], e.path[k]};
+                fx::addFacingRibbon(xray, line, 0.04f, eye, rgb, a * 0.6f, 3.0f);
+            }
+        fx::addRing(xray, e.pos, 0.6f, 0.06f, XMFLOAT4{rgb.x, rgb.y, rgb.z, a * 0.7f});
+        EchoFigure f;
+        f.pos = e.pos;
+        f.yaw = e.yaw;
+        f.anim = e.type == EchoType::Shot ? CharAnim::PistolShoot
+                 : e.type == EchoType::Jump ? CharAnim::JumpLoop
+                 : e.type == EchoType::Damage ? CharAnim::HitChest
+                 : e.type == EchoType::Move ? CharAnim::Jog : CharAnim::Idle;
+        f.animTime = 0.3f + 0.2f * static_cast<float>(i);
+        f.color = {rgb.x, rgb.y, rgb.z, a};
+        f.pattern = e.detail == 1 && e.type != EchoType::Shot && e.type != EchoType::Damage ? 6.0f : 1.0f;
+        f.player = e.owner;
+        f.outfit = outfitOf(e.owner);
+        f.weapon = e.type == EchoType::Shot && e.detail < kWeaponCount ? e.detail : -1;
+        f.throughWalls = true;
+        figures.push_back(f);
+    }
+}
+
+void App::pollCombatEvents() {
+    if (const net::LobbyInfo* info = host_ ? &host_->lobby() : (client_ ? &client_->lobby() : nullptr))
+        for (const net::LobbyPlayer& p : info->players)
+            if (p.id < knownNames_.size()) knownNames_[p.id] = p.name;
+    if (host_) {
+        for (const net::DamageInfo& d : host_->takeLocalDamage()) hud_.onDamage(d);
+        for (net::ScanResult& s : host_->takeLocalScans())
+            echoView_.addScan(s.origin, static_cast<float>(host_->serverTick()), matchCombat_.scanRadius,
+                              matchCombat_.scanDuration, std::move(s.echoes));
+        for (const net::HitConfirm& h : host_->takeLocalHitConfirms()) hud_.onHitConfirm(h);
+        for (const net::KillInfo& k : host_->takeKills()) {
+            hud_.onKill(k);
+            addCorpse(k);
+        }
+        hud_.setScores(host_->scores());
+    } else if (client_) {
+        for (const net::DamageInfo& d : client_->takeDamage()) hud_.onDamage(d);
+        for (net::ScanResult& s : client_->takeScans())
+            echoView_.addScan(s.origin, serverNowTick(0.0f), matchCombat_.scanRadius, matchCombat_.scanDuration,
+                              std::move(s.echoes));
+        for (const net::HitConfirm& h : client_->takeHitConfirms()) hud_.onHitConfirm(h);
+        for (const net::KillInfo& k : client_->takeKills()) {
+            hud_.onKill(k);
+            addCorpse(k);
+        }
+        hud_.setScores(client_->scores());
+    }
+}
+
+float App::serverNowTick(float alpha) const {
+    if (host_) return static_cast<float>(host_->serverTick()) + alpha;
+    if (!haveClock_) return 0.0f;
+    return static_cast<float>(net::nowSeconds() * kTickRate + clockOffsetTicks_);
+}
+
+void App::render(float alpha, float timeSeconds) {
+    const float fov = config_->getFloat("render.fov", 90.0f);
+    if (screen_ == Screen::Match) {
+        updateKillerReplay();
+        Camera cam = local_.camera(alpha, fov);
+        if (replay_.active) {
+            // Death camera: lifted a little above where you fell, turned towards the killer's old echoes.
+            cam.pos.y += 0.8f;
+            cam.yaw = replay_.camYaw;
+            cam.pitch = replay_.camPitch;
+        }
+        renderer_->beginFrame(cam, timeSeconds);
+        renderer_->drawBoxes(matchMap_.boxes);
+        MapScene::draw(*renderer_, matchScene_);
+        fxScratch_.clear();
+        const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+        figures_.clear();
+        xrayScratch_.clear();
+        echoView_.build(fxScratch_, chars_.loaded() ? &figures_ : nullptr, cam, matchWorld_, me, serverNowTick(alpha),
+                        &xrayScratch_);
+        if (replay_.active) buildKillerReplay(serverNowTick(alpha), xrayScratch_, figures_);
+        for (EchoFigure& f : figures_) f.outfit = outfitOf(f.player);
+        if (!others_.empty()) {
+            // Debug only: other players' live positions as solid characters in their colour.
+            const double now = net::nowSeconds();
+            for (const OtherView& o : others_) {
+                float t = host_ ? 1.0f
+                                : static_cast<float>(std::clamp((now - o.received) / (net::kSnapshotEveryTicks / 60.0), 0.0, 1.0));
+                Vec3 p = lerp(o.prev, o.current, t);
+                if (chars_.loaded()) {
+                    ModelStyle style;
+                    XMFLOAT3 c = playerColor(o.id);
+                    style.tint = {0.35f + c.x * 0.65f, 0.35f + c.y * 0.65f, 0.35f + c.z * 0.65f, 1};
+                    style.emissive = 0.25f;
+                    const bool moving = o.speed > 0.8f;
+                    chars_.draw(*renderer_, outfitOf(o.id), p, o.yaw, moving ? CharAnim::Jog : CharAnim::Idle,
+                                timeSeconds, style);
+                } else {
+                    BoxInstance b;
+                    b.center = {p.x, p.y + 0.9f, p.z};
+                    b.size = {0.7f, 1.8f, 0.7f};
+                    b.color = {0.9f, 0.15f, 0.7f, 1.0f};
+                    b.glow = 1.5f;
+                    renderer_->drawBoxes({b});
+                }
+            }
+        }
+        renderGrenades(serverNowTick(alpha), timeSeconds, fxScratch_);
+        renderCorpses(fxScratch_);
+        hud_.buildFx(fxScratch_, Vec3{cam.pos.x, cam.pos.y, cam.pos.z});
+        // Glow last: additive, no depth writes.
+        renderer_->drawFx(fxScratch_);
+        drawFigures(figures_);
+        renderer_->drawFx(xrayScratch_, false);  // Pulse Scan and killer replay: through walls
+        // First-person gun on top of everything (its own depth), with a short muzzle flash.
+        if (local_.state().alive && hud_.alive()) {
+            renderer_->clearDepth();
+            const ViewGunPose pose = hud_.gunPose(local_.state().weapons);
+            const Vec3 muzzle = guns_.drawFirstPerson(*renderer_, cam, pose);
+            if (pose.flash > 0.05f) {
+                fxScratch_.clear();
+                const float r = 0.05f + 0.05f * pose.flash;
+                fx::addBox(fxScratch_, muzzle, {r, r, r}, cam.yaw, {1.0f, 0.8f, 0.45f, 0.9f * pose.flash}, 5.0f);
+                renderer_->drawFx(fxScratch_, false);
+            }
+        }
+    } else {
+        // Menu backdrop: slow orbit over the arena. Lobby: your character in front of a still camera.
+        Camera cam;
+        float a = timeSeconds * 0.06f;
+        cam.pos = {std::sin(a) * 24.0f, 9.0f, std::cos(a) * 24.0f};
+        cam.yaw = a + kPi + 0.5f;  // centre of the arena (and its runners) to the left of the menu panel
+        cam.pitch = -0.32f;
+        cam.fovDeg = fov;
+        const bool lobby = screen_ == Screen::Lobby;
+        if (lobby) {
+            cam.pos = {-5.5f, 1.9f, -14.5f};
+            cam.yaw = 0.0f;
+            cam.pitch = -0.06f;
+        }
+        renderer_->beginFrame(cam, timeSeconds);
+        renderer_->drawBoxes(menuMap_.boxes);
+        MapScene::draw(*renderer_, menuScene_);
+        if (lobby) renderLobbyBackdrop(timeSeconds, cam);
+        else renderMenuBackdrop(timeSeconds, cam);
+    }
+
+    ImGui_ImplDX11_NewFrame();
+    ImGui_ImplWin32_NewFrame();
+    ImGui::NewFrame();
+    drawUI();
+    ImGui::Render();
+    renderer_->beginUI();
+    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+}
+
+void App::drawUI() {
+    switch (screen_) {
+    case Screen::MainMenu: drawMainMenu(); break;
+    case Screen::Join: drawJoin(); break;
+    case Screen::Connecting: drawConnecting(); break;
+    case Screen::Lobby: drawLobby(); break;
+    case Screen::Match:
+        drawHud();
+        if (showResults_) drawResults();
+        else if (pauseOpen_ && !howTo_.isOpen()) drawPauseMenu();
+        break;
+    }
+    if (echoPanelOpen_ && (screen_ == Screen::Lobby || screen_ == Screen::Match)) drawEchoPanel();
+    if (howTo_.draw(uiScale_, titleFont_) && !tutorialSeen_) {
+        tutorialSeen_ = true;
+        saveUserSettings();
+    }
+    drawErrorPopup();
+}
+
+void App::drawMainMenu() {
+    const float s = uiScale_;
+    if (beginPanel("##main", 460 * s, 470 * s)) {
+        heading(titleFont_, "AFTERTRACE");
+        ImGui::TextColored(kMuted, "Invisible opponents. Delayed echoes.");
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        ImGui::TextUnformatted("Your name");
+        ImGui::SetNextItemWidth(-1);
+        ImGui::InputText("##name", nameBuf_, net::kMaxNameLength + 1);
+        ImGui::Spacing();
+        const float w = ImGui::GetContentRegionAvail().x;
+        if (bigButton("Host game", w)) hostGame();
+        if (bigButton("Join game", w)) {
+            saveUserSettings();
+            browser_.start(static_cast<uint16_t>(config_->getInt("net.discovery_port", net::kDefaultDiscoveryPort)));
+            screen_ = Screen::Join;
+        }
+        if (bigButton("How to play", w)) howTo_.open();
+        if (bigButton("Quit", w)) quit_ = true;
+        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetTextLineHeightWithSpacing() - 16 * s);
+        ImGui::TextColored(kMuted, "Build %s", AT_VERSION_STRING);
+    }
+    ImGui::End();
+}
+
+void App::drawJoin() {
+    const float s = uiScale_;
+    if (beginPanel("##join", 760 * s, 560 * s)) {
+        heading(titleFont_, "Join game");
+        ImGui::TextColored(kMuted, "Games hosted on your local network appear here automatically.");
+        ImGui::Spacing();
+
+        const auto& sessions = browser_.sessions();
+        if (ImGui::BeginTable("sessions", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH,
+                              ImVec2(0, 230 * s))) {
+            ImGui::TableSetupColumn("Game", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Players", ImGuiTableColumnFlags_WidthFixed, 80 * s);
+            ImGui::TableSetupColumn("Address", ImGuiTableColumnFlags_WidthFixed, 190 * s);
+            ImGui::TableSetupColumn("", ImGuiTableColumnFlags_WidthFixed, 110 * s);
+            ImGui::TableHeadersRow();
+            for (size_t i = 0; i < sessions.size(); ++i) {
+                const net::DiscoveredSession& d = sessions[i];
+                ImGui::PushID(static_cast<int>(i));
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::TextUnformatted(d.advert.sessionName.c_str());
+                if (!d.compatible) ImGui::TextColored(kWarn, "Different build: %s", d.advert.version.c_str());
+                else if (d.advert.inMatch) ImGui::TextColored(kMuted, "Match in progress");
+                ImGui::TableNextColumn();
+                ImGui::Text("%u / %u", d.advert.players, d.advert.maxPlayers);
+                ImGui::TableNextColumn();
+                ImGui::Text("%s:%u", d.address.c_str(), d.advert.gamePort);
+                ImGui::TableNextColumn();
+                ImGui::BeginDisabled(!d.compatible || d.advert.inMatch || d.advert.players >= d.advert.maxPlayers);
+                if (ImGui::Button("Join", ImVec2(-1, 0)))
+                    joinGame(d.address + ":" + std::to_string(d.advert.gamePort));
+                ImGui::EndDisabled();
+                ImGui::PopID();
+            }
+            ImGui::EndTable();
+        }
+        if (sessions.empty())
+            ImGui::TextColored(kMuted, "Searching... make sure the host has pressed Host game and is in the lobby.");
+
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::TextUnformatted("Join by IP address (shown in the host's lobby)");
+        ImGui::SetNextItemWidth(320 * s);
+        bool enter = ImGui::InputTextWithHint("##ip", "e.g. 192.168.1.20", addressBuf_, sizeof(addressBuf_),
+                                              ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CharsNoBlank);
+        ImGui::SameLine();
+        if ((ImGui::Button("Connect") || enter) && addressBuf_[0]) joinGame(addressBuf_);
+
+        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+        if (bigButton("Back", 140 * s)) {
+            browser_.stop();
+            screen_ = Screen::MainMenu;
+        }
+    }
+    ImGui::End();
+}
+
+void App::drawConnecting() {
+    const float s = uiScale_;
+    if (beginPanel("##connecting", 460 * s, 210 * s)) {
+        heading(titleFont_, "Connecting");
+        ImGui::Text("Joining %s ...", connectingTo_.c_str());
+        ImGui::Spacing();
+        if (bigButton("Cancel", 140 * s)) leaveSession();
+    }
+    ImGui::End();
+}
+
+void App::drawLobby() {
+    const float s = uiScale_;
+    const net::LobbyInfo& lobby = host_ ? host_->lobby() : client_->lobby();
+    if (beginPanel("##lobby", 800 * s, 690 * s)) {
+        heading(titleFont_, "Lobby");
+        ImGui::Text("%s", lobby.sessionName.c_str());
+        if (host_ && !mapChoices_.empty()) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kMuted, "Map");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(260 * s);
+            if (ImGui::BeginCombo("##map", mapChoices_[static_cast<size_t>(mapChoice_)].second.c_str())) {
+                for (size_t i = 0; i < mapChoices_.size(); ++i)
+                    if (ImGui::Selectable(mapChoices_[i].second.c_str(), static_cast<int>(i) == mapChoice_)) {
+                        mapChoice_ = static_cast<int>(i);
+                        host_->setLobbyMapName(mapChoices_[i].second);
+                    }
+                ImGui::EndCombo();
+            }
+            ImGui::SameLine();
+            ImGui::TextColored(kMuted, "   Mode: Echo Hunt    Players: %zu / %u", lobby.players.size(), lobby.maxPlayers);
+        } else {
+            ImGui::TextColored(kMuted, "Map: %s    Mode: Echo Hunt    Players: %zu / %u", lobby.mapName.c_str(),
+                               lobby.players.size(), lobby.maxPlayers);
+        }
+        // Character: arrows cycle through the outfits; the preview stands beside this panel.
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextColored(kMuted, "Character");
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##prevOutfit", ImGuiDir_Left)) setOutfit(outfit_ - 1);
+        ImGui::SameLine();
+        ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
+        ImGui::Button(outfitName(outfit_), ImVec2(160 * s, 0));
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+        if (ImGui::ArrowButton("##nextOutfit", ImGuiDir_Right)) setOutfit(outfit_ + 1);
+        // Weapons: two different ones, swapped in the match with 1 / 2 / Q / mouse wheel.
+        for (int slot = 0; slot < 2; ++slot) {
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kMuted, slot == 0 ? "Weapon 1 " : "Weapon 2 ");
+            ImGui::SameLine();
+            ImGui::SetNextItemWidth(220 * s);
+            ImGui::PushID(slot);
+            if (ImGui::BeginCombo("##weapon", weaponName(loadout_[static_cast<size_t>(slot)]))) {
+                for (int wpn = 0; wpn < kWeaponCount; ++wpn) {
+                    const bool taken = wpn == loadout_[static_cast<size_t>(slot ^ 1)];
+                    if (ImGui::Selectable(weaponName(wpn), wpn == loadout_[static_cast<size_t>(slot)],
+                                          taken ? ImGuiSelectableFlags_Disabled : 0))
+                        setLoadout(slot, wpn);
+                }
+                ImGui::EndCombo();
+            }
+            ImGui::PopID();
+            if (slot == 0) ImGui::SameLine();
+        }
+        ImGui::Spacing();
+
+        if (ImGui::BeginTable("players", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH, ImVec2(0, 250 * s))) {
+            ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Character", ImGuiTableColumnFlags_WidthFixed, 110 * s);
+            ImGui::TableSetupColumn("Weapons", ImGuiTableColumnFlags_WidthFixed, 200 * s);
+            ImGui::TableSetupColumn("Status", ImGuiTableColumnFlags_WidthFixed, 100 * s);
+            ImGui::TableHeadersRow();
+            const uint8_t me = host_ ? net::HostServer::kLocalId : client_->localId();
+            for (const net::LobbyPlayer& p : lobby.players) {
+                ImGui::TableNextRow();
+                ImGui::TableNextColumn();
+                ImGui::Text("%s%s%s", p.name.c_str(), p.isHost ? "  (host)" : "", p.id == me ? "  - you" : "");
+                ImGui::TableNextColumn();
+                const XMFLOAT3 pc = playerColor(p.id);
+                ImGui::TextColored(ImVec4(pc.x, pc.y, pc.z, 1), "%s", p.outfit < kOutfitCount ? outfitName(p.outfit) : "?");
+                ImGui::TableNextColumn();
+                ImGui::TextColored(kMuted, "%s + %s", weaponShortName(p.loadout[0]), weaponShortName(p.loadout[1]));
+                ImGui::TableNextColumn();
+                if (p.isHost) ImGui::TextColored(kAccent, "Host");
+                else if (p.ready) ImGui::TextColored(kGood, "Ready");
+                else ImGui::TextColored(kMuted, "Not ready");
+            }
+            ImGui::EndTable();
+        }
+
+        if (host_) {
+            ImGui::TextUnformatted("Friends can join from Join game, or by IP:");
+            for (const net::LocalAddress& a : localAddresses_)
+                ImGui::TextColored(kAccent, "   %s   (%s)", a.ip.c_str(), a.adapter.c_str());
+            if (localAddresses_.empty()) ImGui::TextColored(kWarn, "   No network adapter found.");
+            if (!host_->discoveryActive())
+                ImGui::TextColored(kWarn, "LAN discovery unavailable on this PC; friends must join by IP.");
+            {
+                static const int kMinutes[] = {3, 5, 6, 8, 10, 15, 0};
+                char label[32];
+                auto name = [&](int m) {
+                    if (m == 0) std::snprintf(label, sizeof(label), "No time limit");
+                    else std::snprintf(label, sizeof(label), "%d minutes", m);
+                    return label;
+                };
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(kMuted, "Match length");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(200 * s);
+                if (ImGui::BeginCombo("##length", name(matchMinutes_))) {
+                    for (int m : kMinutes)
+                        if (ImGui::Selectable(name(m), m == matchMinutes_)) {
+                            matchMinutes_ = m;
+                            saveUserSettings();
+                        }
+                    ImGui::EndCombo();
+                }
+                ImGui::SameLine();
+                ImGui::TextColored(kMuted, "most points wins; a tie goes to sudden death");
+            }
+            ImGui::Checkbox("Debug: show players' live positions (testing only)", &debugShowPlayers_);
+
+            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+            const bool ready = host_->allClientsReady();
+            ImGui::BeginDisabled(!ready);
+            if (bigButton("Start match", 220 * s)) hostStartMatch();
+            ImGui::EndDisabled();
+            ImGui::SameLine();
+            if (bigButton("End session", 180 * s)) leaveSession();
+            ImGui::SameLine();
+            if (bigButton("How to play", 160 * s)) howTo_.open();
+            if (!ready) {
+                ImGui::SameLine();
+                ImGui::TextColored(kMuted, "Waiting for everyone to be ready");
+            }
+        } else {
+            ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+            if (bigButton(clientReady_ ? "Not ready" : "Ready", 220 * s)) {
+                clientReady_ = !clientReady_;
+                client_->setReady(clientReady_);
+            }
+            ImGui::SameLine();
+            if (bigButton("Leave", 180 * s)) leaveSession();
+            ImGui::SameLine();
+            if (bigButton("How to play", 160 * s)) howTo_.open();
+            ImGui::SameLine();
+            ImGui::TextColored(kMuted, "The host starts the match");
+        }
+    }
+    ImGui::End();
+}
+
+void App::drawHud() {
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    const ImVec2 c(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f);
+    const float s = uiScale_;
+
+    HudOptions ho;
+    ho.reduceFlashes = reduceFlashes_;
+    ho.uiScale = s;
+    hud_.draw(dl, vp->Pos.x, vp->Pos.y, vp->Size.x, vp->Size.y, local_.state(), local_.yaw(),
+              [this](uint8_t id) { return playerName(id); }, input_->down(VK_TAB) && !showResults_, ho);
+    drawMatchClock(dl, c, vp->Pos.y, s);
+    if (showResults_) return;
+    if (!hud_.alive()) return;
+
+    // Tips for the first seconds of a match.
+    if (const char* tip = matchTips_ && !pauseOpen_ ? matchTip(matchSeconds()) : nullptr) {
+        const float fs = ImGui::GetFontSize() * 1.1f;
+        const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, tip);
+        const ImVec2 p(c.x - ts.x * 0.5f, vp->Pos.y + 70 * s);
+        dl->AddRectFilled(ImVec2(p.x - 16 * s, p.y - 8 * s), ImVec2(p.x + ts.x + 16 * s, p.y + ts.y + 8 * s),
+                          IM_COL32(4, 10, 24, 190), 8 * s);
+        dl->AddRect(ImVec2(p.x - 16 * s, p.y - 8 * s), ImVec2(p.x + ts.x + 16 * s, p.y + ts.y + 8 * s),
+                    IM_COL32(60, 200, 255, 160), 8 * s, 1.5f * s);
+        dl->AddText(ImGui::GetFont(), fs, p, IM_COL32(230, 245, 255, 255), tip);
+    }
+
+    // Crosshair
+    const ImU32 white = IM_COL32(235, 250, 255, 230);
+    const ImU32 shadow = IM_COL32(0, 0, 0, 160);
+    for (int pass = 0; pass < 2; ++pass) {
+        ImU32 col = pass == 0 ? shadow : white;
+        float t = pass == 0 ? 4.0f * s : 2.0f * s;
+        dl->AddLine(ImVec2(c.x - 12 * s, c.y), ImVec2(c.x - 4 * s, c.y), col, t);
+        dl->AddLine(ImVec2(c.x + 4 * s, c.y), ImVec2(c.x + 12 * s, c.y), col, t);
+        dl->AddLine(ImVec2(c.x, c.y - 12 * s), ImVec2(c.x, c.y - 4 * s), col, t);
+        dl->AddLine(ImVec2(c.x, c.y + 4 * s), ImVec2(c.x, c.y + 12 * s), col, t);
+    }
+
+    // Status line
+    char status[160];
+    if (host_)
+        snprintf(status, sizeof(status), "HOST  |  %d players  |  %s", host_->playerCount(),
+                 local_.state().grounded ? "ground" : "air");
+    else
+        snprintf(status, sizeof(status), "%s  |  ping %u ms  |  corrections %u",
+                 client_ ? client_->lobby().sessionName.c_str() : "", client_ ? client_->rttMs() : 0,
+                 local_.corrections());
+    dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s), IM_COL32(200, 230, 255, 220), status);
+    if (matchDebugPlayers_)
+        dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s + ImGui::GetFontSize() * 1.3f),
+                    IM_COL32(255, 120, 220, 230), "DEBUG: live player positions visible");
+
+    if (!input_->captured() && !pauseOpen_) {
+        const char* hint = "Click to play  -  Esc for menu";
+        ImVec2 size = ImGui::CalcTextSize(hint);
+        dl->AddText(ImVec2(c.x - size.x * 0.5f, c.y + 60 * s), IM_COL32(255, 255, 255, 230), hint);
+    }
+}
+
+bool App::inputFrozen() const {
+    if (matchPhase_ == net::MatchPhase::Countdown || matchPhase_ == net::MatchPhase::Over || showResults_) return true;
+    // Until the first snapshot says otherwise, sit out the countdown locally too (never shorter than the host's).
+    return matchRules_.countdown > 0 && matchTicks_ < static_cast<uint32_t>(matchRules_.countdown * kTickRate);
+}
+
+void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
+    const float now = serverNowTick(0.0f);
+    const float left = phaseEndTick_ > 0 ? std::max(0.0f, (static_cast<float>(phaseEndTick_) - now) / kTickRate) : -1.0f;
+    ImFont* font = ImGui::GetFont();
+    const float fs = ImGui::GetFontSize();
+    auto centred = [&](float size, float y, ImU32 col, const char* text) {
+        const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0, text);
+        dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f + 2, y + 2), IM_COL32(0, 0, 0, 160), text);
+        dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f, y), col, text);
+    };
+    char buf[64];
+    switch (matchPhase_) {
+    case net::MatchPhase::Countdown: {
+        const int n = std::max(1, static_cast<int>(std::ceil(left)));
+        std::snprintf(buf, sizeof(buf), "%d", n);
+        centred(fs * 5.0f, c.y - 160 * s, IM_COL32(120, 220, 255, 255), buf);
+        centred(fs * 1.3f, c.y - 60 * s, IM_COL32(230, 240, 255, 230), "Get ready - the match starts in");
+        break;
+    }
+    case net::MatchPhase::Playing: {
+        // "GO!" for the first second after the countdown.
+        const float since = matchRules_.duration > 0 && left >= 0 ? matchRules_.duration - left : 99.0f;
+        if (matchRules_.countdown > 0 && since < 1.2f)
+            centred(fs * 4.0f, c.y - 150 * s, IM_COL32(120, 255, 160, static_cast<int>(255 * (1.2f - since) / 1.2f)), "GO!");
+        if (left < 0) return;
+        const int secs = static_cast<int>(std::ceil(left));
+        std::snprintf(buf, sizeof(buf), "%d:%02d", secs / 60, secs % 60);
+        const ImU32 col = left < 30 ? IM_COL32(255, 200, 80, 255) : IM_COL32(230, 240, 255, 240);
+        const ImVec2 ts = font->CalcTextSizeA(fs * 1.6f, FLT_MAX, 0, buf);
+        dl->AddRectFilled(ImVec2(c.x - ts.x * 0.5f - 14 * s, top + 10 * s), ImVec2(c.x + ts.x * 0.5f + 14 * s, top + 16 * s + ts.y),
+                          IM_COL32(4, 10, 24, 170), 6 * s);
+        centred(fs * 1.6f, top + 13 * s, col, buf);
+        break;
+    }
+    case net::MatchPhase::SuddenDeath: {
+        const int secs = static_cast<int>(std::ceil(std::max(0.0f, left)));
+        std::snprintf(buf, sizeof(buf), "SUDDEN DEATH  %d:%02d", secs / 60, secs % 60);
+        centred(fs * 1.6f, top + 13 * s, IM_COL32(255, 90, 80, 255), buf);
+        centred(fs, top + 13 * s + fs * 1.8f, IM_COL32(255, 210, 200, 230), "Scores are tied - the next point wins");
+        break;
+    }
+    case net::MatchPhase::Over:
+        break;
+    }
+}
+
+void App::drawResults() {
+    const float s = uiScale_;
+    const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+    if (beginPanel("##results", 720 * s, 560 * s)) {
+        const bool draw = result_.winner == 255;
+        const bool won = !draw && result_.winner == me;
+        ImGui::PushFont(titleFont_, 52.0f);
+        const char* title = draw ? "DRAW" : won ? "VICTORY" : "DEFEAT";
+        const ImVec4 tc = draw ? kWarn : won ? kGood : ImVec4(1.0f, 0.35f, 0.35f, 1.0f);
+        ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(title).x) * 0.5f);
+        ImGui::TextColored(tc, "%s", title);
+        ImGui::PopFont();
+        std::string sub;
+        if (draw) sub = "Nobody broke the tie.";
+        else {
+            std::string name = std::to_string(result_.winner);
+            for (size_t i = 0; i < result_.scores.size(); ++i)
+                if (result_.scores[i].id == result_.winner && i < result_.names.size()) name = result_.names[i];
+            sub = (won ? std::string("You win") : name + " wins") + (result_.suddenDeath ? " in sudden death!" : "!");
+        }
+        ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(sub.c_str()).x) * 0.5f);
+        ImGui::TextUnformatted(sub.c_str());
+        ImGui::Spacing();
+        ImGui::Separator();
+        ImGui::Spacing();
+        if (ImGui::BeginTable("##final", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+            ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 30 * s);
+            ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
+            ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed, 80 * s);
+            ImGui::TableSetupColumn("Kills", ImGuiTableColumnFlags_WidthFixed, 70 * s);
+            ImGui::TableSetupColumn("Deaths", ImGuiTableColumnFlags_WidthFixed, 70 * s);
+            ImGui::TableSetupColumn("Assists", ImGuiTableColumnFlags_WidthFixed, 70 * s);
+            ImGui::TableHeadersRow();
+            for (size_t i = 0; i < result_.scores.size(); ++i) {
+                const net::ScoreLine& l = result_.scores[i];
+                ImGui::TableNextRow();
+                const bool mine = l.id == me;
+                const XMFLOAT3 pc = playerColor(l.id);
+                ImGui::TableNextColumn();
+                ImGui::Text("%zu", i + 1);
+                ImGui::TableNextColumn();
+                ImGui::TextColored(ImVec4(pc.x, pc.y, pc.z, 1.0f), "%s%s", i < result_.names.size() ? result_.names[i].c_str() : "?",
+                                   mine ? "  (you)" : "");
+                ImGui::TableNextColumn();
+                ImGui::TextColored(mine ? kAccent : ImVec4(1, 1, 1, 1), "%d", l.score);
+                ImGui::TableNextColumn();
+                ImGui::Text("%u", l.kills);
+                ImGui::TableNextColumn();
+                ImGui::Text("%u", l.deaths);
+                ImGui::TableNextColumn();
+                ImGui::Text("%u", l.assists);
+            }
+            ImGui::EndTable();
+        }
+        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+        if (host_) {
+            if (bigButton("Rematch", 200 * s)) hostStartMatch();
+            ImGui::SameLine();
+            if (bigButton("Back to lobby", 200 * s)) hostReturnToLobby();
+            ImGui::SameLine();
+            if (bigButton("End session", 180 * s)) leaveSession();
+        } else {
+            if (bigButton("Leave", 180 * s)) leaveSession();
+            ImGui::SameLine();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kMuted, "Waiting for the host: rematch or back to the lobby");
+        }
+    }
+    ImGui::End();
+}
+
+void App::drawPauseMenu() {
+    const float s = uiScale_;
+    if (beginPanel("##pause", 380 * s, host_ ? 460 * s : 400 * s)) {
+        heading(titleFont_, "Paused");
+        ImGui::TextColored(kMuted, "The match keeps running.");
+        if (ImGui::Checkbox("Reduce flashes", &reduceFlashes_)) {
+            hud_.setReduceFlashes(reduceFlashes_);
+            saveUserSettings();
+        }
+        if (ImGui::Checkbox("Tips at match start", &matchTips_)) saveUserSettings();
+        const float w = ImGui::GetContentRegionAvail().x;
+        if (bigButton("How to play", w)) howTo_.open();
+        if (bigButton("Resume", w)) {
+            pauseOpen_ = false;
+            setCaptured(true);
+        }
+        if (host_) {
+            if (bigButton("Back to lobby (everyone)", w)) hostReturnToLobby();
+            if (bigButton("End session", w)) leaveSession();
+        } else if (bigButton("Leave match", w)) {
+            leaveSession();
+        }
+    }
+    ImGui::End();
+}
+
+void App::drawEchoPanel() {
+    const float s = uiScale_;
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x - 16 * s, vp->WorkPos.y + 16 * s), ImGuiCond_Always,
+                            ImVec2(1.0f, 0.0f));
+    ImGui::SetNextWindowSize(ImVec2(440 * s, 0), ImGuiCond_Always);
+    ImGui::SetNextWindowBgAlpha(0.88f);
+    if (!ImGui::Begin("Echo tuning  (F3)", &echoPanelOpen_,
+                      ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoSavedSettings |
+                          ImGuiWindowFlags_NoCollapse)) {
+        ImGui::End();
+        return;
+    }
+    const bool editable = host_ != nullptr;
+    EchoSettings e = editable ? hostEcho_ : echoView_.settings();
+    if (!editable) ImGui::TextColored(kMuted, "Set by the host (read only).");
+
+    bool changed = false;
+    ImGui::BeginDisabled(!editable);
+    ImGui::PushItemWidth(200 * s);
+    changed |= ImGui::SliderFloat("Echo delay (s)", &e.delay, 0.5f, 4.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Lifetime (s)", &e.lifetime, 0.3f, 4.0f, "%.2f");
+    changed |= ImGui::SliderInt("Max per player", &e.maxActive, 1, 6);
+    changed |= ImGui::SliderFloat("Move distance (m)", &e.moveDistance, 1.0f, 8.0f, "%.1f");
+    changed |= ImGui::SliderFloat("Min interval (s)", &e.minInterval, 0.1f, 2.0f, "%.2f");
+    changed |= ImGui::SliderFloat("Idle pulse every (s)", &e.idleInterval, 0.0f, 10.0f, e.idleInterval > 0 ? "%.1f" : "off");
+    changed |= ImGui::SliderFloat("Trail length (s)", &e.trailDuration, 0.5f, 3.0f, "%.1f");
+    changed |= ImGui::SliderFloat("Own echo opacity", &e.ownOpacity, 0.0f, 1.0f, "%.2f");
+    ImGui::PopItemWidth();
+    ImGui::EndDisabled();
+
+    if (editable && changed) {
+        hostEcho_ = e;
+        if (host_->phase() == net::HostServer::Phase::Match) {
+            host_->setEchoSettings(e);  // applies to new echoes immediately, clients are told
+            echoView_.setSettings(host_->echoSettings());
+        }
+        echoPanelStatus_.clear();
+    }
+
+    if (screen_ == Screen::Match)
+        ImGui::TextColored(kMuted, "Visible echoes: %d   hidden by walls: %d", echoView_.visibleCount(),
+                           echoView_.hiddenByWalls());
+    if (editable) {
+        if (ImGui::Button("Save to tuning.cfg")) {
+            char buf[16];
+            auto f = [&](float v) {
+                snprintf(buf, sizeof(buf), "%.2f", v);
+                return std::string(buf);
+            };
+            bool ok = config_->saveValues({{"echo.delay", f(e.delay)},
+                                           {"echo.lifetime", f(e.lifetime)},
+                                           {"echo.max_active_per_player", std::to_string(e.maxActive)},
+                                           {"echo.move_distance", f(e.moveDistance)},
+                                           {"echo.min_interval", f(e.minInterval)},
+                                           {"echo.idle_interval", f(e.idleInterval)},
+                                           {"echo.trail_duration", f(e.trailDuration)},
+                                           {"echo.own_echo_opacity", f(e.ownOpacity)}});
+            echoPanelStatus_ = ok ? "Saved." : "Could not write tuning.cfg.";
+        }
+        ImGui::SameLine();
+        if (ImGui::Button("Reset to file")) {
+            hostEcho_ = EchoSettings::fromConfig(*config_);
+            if (host_->phase() == net::HostServer::Phase::Match) {
+                host_->setEchoSettings(hostEcho_);
+                echoView_.setSettings(host_->echoSettings());
+            }
+            echoPanelStatus_ = "Reset to tuning.cfg values.";
+        }
+        if (!echoPanelStatus_.empty()) ImGui::TextColored(kGood, "%s", echoPanelStatus_.c_str());
+    }
+    ImGui::End();
+}
+
+void App::drawErrorPopup() {
+    if (errorText_.empty()) return;
+    if (!ImGui::IsPopupOpen("Notice")) ImGui::OpenPopup("Notice");
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->Pos.x + vp->Size.x * 0.5f, vp->Pos.y + vp->Size.y * 0.5f), ImGuiCond_Always,
+                            ImVec2(0.5f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(520 * uiScale_, 0));
+    if (ImGui::BeginPopupModal("Notice", nullptr, ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove)) {
+        ImGui::PushTextWrapPos(0);
+        ImGui::TextUnformatted(errorText_.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::Spacing();
+        if (ImGui::Button("OK", ImVec2(120 * uiScale_, 0))) {
+            errorText_.clear();
+            ImGui::CloseCurrentPopup();
+        }
+        ImGui::EndPopup();
+    }
+}
+
+} // namespace at

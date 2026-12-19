@@ -1,0 +1,232 @@
+#pragma once
+#include "core/Config.h"
+#include "game/CombatHud.h"
+#include "game/HowToPlay.h"
+#include "game/EchoView.h"
+#include "game/LocalPlayer.h"
+#include "game/MapScene.h"
+#include "game/WeaponModels.h"
+#include "net/Discovery.h"
+#include "net/GameClient.h"
+#include "net/HostServer.h"
+#include "net/NetSystem.h"
+#include "platform/Input.h"
+#include "platform/Window.h"
+#include "render/Renderer.h"
+#include "sim/Collision.h"
+#include "sim/Map.h"
+
+#include <array>
+#include <memory>
+#include <string>
+#include <vector>
+
+struct ImFont;
+
+namespace at {
+
+// Command-line switches used for automated/local testing.
+struct LaunchOptions {
+    bool host = false;
+    std::string join;        // address to join
+    std::string name;
+    int autoStartPlayers = 0;  // host: start the match once this many players are in the lobby
+    bool autoReady = false;    // client: mark ready on joining
+    bool autoWalk = false;     // hold W during the match
+    bool debugPlayers = false;
+    float lookYawDeg = -1000;  // testing: face this way at match start (-1000 = use the spawn's direction)
+    float lookPitchDeg = 0;    // testing: look up (+) or down (-) at match start
+    int testGrenades = 0;      // testing (host): everyone spawns carrying this many Snare Grenades
+    int outfit = -1;           // character outfit (-1 = the saved one)
+    int previewAnim = 0;       // lobby preview animation (CharAnim), testing
+    std::string map;           // host: map file to select (empty = map.default)
+    bool autoFire = false;     // testing: hold the trigger during the match
+    float autoScanAt = -1;     // testing: use Pulse Scan this many seconds into the match
+    float autoCloneAt = -1;    // testing: use Phantom Clone this many seconds into the match
+    float autoGrenadeAt = -1;  // testing: throw a Snare Grenade this many seconds into the match
+    float testHitsAt = -1;     // testing: fake hit confirmations (hit, hit, headshot, kill) from this second on
+    int loadoutA = -1, loadoutB = -1;  // testing: weapons (-1 = the saved ones)
+    int howToPage = -1;        // testing: open the How to play guide at this page
+    float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
+};
+
+// Application state machine: menus, lobby, match. Owns the host or client connection.
+class App {
+public:
+    bool init(Config* config, Renderer* renderer, Window* window, Input* input, const std::wstring& baseDir,
+              const LaunchOptions& options);
+    void shutdown();
+
+    void frame();           // per rendered frame: input edges, networking, screen changes
+    void tick(float dt);    // fixed rate: local player + host simulation
+    void render(float alpha, float timeSeconds);  // world + UI (call between renderer begin/end)
+
+    bool quitRequested() const { return quit_; }
+    bool inMatch() const { return screen_ == Screen::Match; }
+    float matchSeconds() const { return inMatch() ? matchTicks_ / 60.0f : 0.0f; }
+
+private:
+    enum class Screen { MainMenu, Join, Connecting, Lobby, Match };
+
+    // Session control
+    void hostGame();
+    void joinGame(const std::string& address);
+    void leaveSession(const std::string& error = {});
+    void beginMatch(const net::MatchStart& start);
+    void hostStartMatch();
+    void hostReturnToLobby();
+    void setCaptured(bool captured);
+
+    // UI
+    void setupImGui();
+    void drawUI();
+    void drawMainMenu();
+    void drawJoin();
+    void drawConnecting();
+    void drawLobby();
+    void drawHud();
+    void drawPauseMenu();
+    void drawErrorPopup();
+    void drawEchoPanel();
+    float serverNowTick(float alpha) const;  // current host time in ticks (estimated on clients)
+
+    void loadUserSettings();
+    void saveUserSettings();
+    std::wstring mapPath(const std::string& file) const;
+
+    Config* config_ = nullptr;
+    Renderer* renderer_ = nullptr;
+    Window* window_ = nullptr;
+    Input* input_ = nullptr;
+    std::wstring baseDir_;
+    LaunchOptions options_;
+
+    net::NetSystem net_;
+    std::unique_ptr<net::HostServer> host_;
+    std::unique_ptr<net::GameClient> client_;
+    net::DiscoveryBrowser browser_;
+
+    Screen screen_ = Screen::MainMenu;
+    bool quit_ = false;
+    bool pauseOpen_ = false;
+    std::string errorText_;
+    std::string connectingTo_;
+    bool clientReady_ = false;
+    bool debugShowPlayers_ = false;
+    std::vector<net::LocalAddress> localAddresses_;
+
+    // Menu backdrop and current match
+    MapData menuMap_;
+    MapData matchMap_;
+    MapScene scenes_;
+    int menuScene_ = -1, matchScene_ = -1;  // baked map pieces
+    CollisionWorld matchWorld_;
+    LocalPlayer local_;
+    bool matchDebugPlayers_ = false;
+
+    struct OtherView {
+        uint8_t id = 0;
+        Vec3 prev, current;
+        double received = 0;
+        float speed = 0, yaw = 0;  // estimated, for animating the debug character
+    };
+    // Carries speed/facing over from the previous view of the same player.
+    static void trackMotion(OtherView& v, const std::vector<OtherView>& old, float dt);
+    std::vector<OtherView> others_;
+    uint32_t matchTicks_ = 0;
+
+    // Snare Grenades (state from snapshots)
+    struct GrenadeView {
+        uint16_t id = 0;
+        uint8_t owner = 0;
+        Vec3 prev, current;
+        double received = 0;
+    };
+    std::vector<GrenadeView> grenadeViews_;
+    std::vector<SnareZone> snares_;
+    std::vector<OtherView> revealed_;  // players standing in a zone, shown live
+    // Bodies of eliminated players: shown solid where they fell, playing the death animation, then dissolving.
+    struct CorpseView {
+        uint8_t id = 0;
+        Vec3 pos;
+        float yaw = 0;
+        double born = 0;
+    };
+    std::vector<CorpseView> corpses_;
+    float corpseSeconds_ = 3.0f;
+    void addCorpse(const net::KillInfo& k);
+    void renderCorpses(std::vector<FxVertex>& fx);
+    uint32_t pickupMask_ = 0;
+    int grenadeModel_ = -1;
+    void applyGrenadeState(const net::Snapshot& snap, double now, float dt);
+    void renderGrenades(float nowTick, float timeSeconds, std::vector<FxVertex>& fx);
+
+    // Echoes
+    EchoView echoView_;
+    EchoSettings hostEcho_;        // host's editable echo tuning
+    double clockOffsetTicks_ = 0;  // client: host tick = now * 60 + offset
+    bool haveClock_ = false;
+    bool echoPanelOpen_ = false;
+    std::string echoPanelStatus_;
+    std::vector<FxVertex> fxScratch_;
+    std::vector<EchoFigure> figures_;
+
+    // Character model (echo holograms, menu backdrop, debug views)
+    CharacterKit chars_;
+    void drawFigures(const std::vector<EchoFigure>& figures, bool depthTest = true);
+    void renderMenuBackdrop(float timeSeconds, const Camera& cam);
+    void renderLobbyBackdrop(float timeSeconds, Camera& cam);
+    int outfitOf(uint8_t playerId) const;  // from the lobby list, -1 if unknown
+    void setOutfit(int outfit);
+    int outfit_ = 0;
+    void setLoadout(int slot, int weapon);
+    std::string playerName(uint8_t id) const;
+    std::array<std::string, 16> knownNames_;  // names stay known after a player leaves mid-match
+
+    // Combat
+    WeaponModels guns_;
+    CombatHud hud_;
+    std::array<uint8_t, 2> loadout_{0, 1};
+    CombatParams matchCombat_;
+    bool reduceFlashes_ = false;
+    HowToPlay howTo_;
+    // Match flow
+    net::MatchRules matchRules_;
+    net::MatchPhase matchPhase_ = net::MatchPhase::Playing;
+    uint32_t phaseEndTick_ = 0;
+    net::MatchResult result_;
+    bool showResults_ = false;
+    int matchMinutes_ = 6;  // host's lobby choice (0 = no limit); user.cfg match.minutes
+    void drawResults();
+    void drawMatchClock(ImDrawList* dl, ImVec2 centre, float top, float s);
+    bool inputFrozen() const;
+    bool tutorialSeen_ = false;  // user.cfg ui.tutorial_seen: the guide opens by itself on first launch
+    bool matchTips_ = true;      // user.cfg ui.match_tips: tips during the first 45 s of a match
+    std::vector<Vec3> shotDirs_;
+    void pollCombatEvents();
+
+    // Killer replay (GDD 4.4): after death, the killer's echoes that had been shown before the kill,
+    // replayed in order through walls. Only history that was already public; never a live position.
+    struct KillerReplay {
+        bool active = false;
+        int killer = -1;
+        float deathTick = 0;
+        Vec3 deathPos;
+        std::vector<Echo> echoes;
+        float camYaw = 0, camPitch = 0;
+        double lastTime = 0;
+    } replay_;
+    void updateKillerReplay();
+    void buildKillerReplay(float nowTick, std::vector<FxVertex>& xray, std::vector<EchoFigure>& figures);
+    std::vector<FxVertex> xrayScratch_;
+    // Host: maps that can be picked in the lobby (file, display name).
+    std::vector<std::pair<std::string, std::string>> mapChoices_;
+    int mapChoice_ = 0;
+
+    char nameBuf_[32] = {};
+    char addressBuf_[64] = {};
+    ImFont* titleFont_ = nullptr;
+    float uiScale_ = 1.0f;
+};
+
+} // namespace at

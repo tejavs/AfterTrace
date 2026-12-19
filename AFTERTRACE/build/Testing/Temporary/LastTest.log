@@ -1,0 +1,369 @@
+Start testing: Dec 18 17:36 India Standard Time
+----------------------------------------------------------
+1/3 Testing: simulation
+1/3 Test: simulation
+Command: "E:/AFTERTRACE/build/Release/AftertraceTests.exe"
+Directory: E:/AFTERTRACE/build
+"simulation" start time: Dec 18 17:36 India Standard Time
+Output:
+----------------------------------------------------------
+Arena: 27 solids, walk 7.0 m/s, jump 7.50 m/s, gravity 20.0
+Falls and lands on the floor
+  [PASS] grounded after falling (value 0.000)
+  [PASS] feet at floor height 0 (value 0.000)
+Outer wall blocks movement
+  [PASS] stops at wall face (value -19.650)
+Reaches walking speed
+  [PASS] speed equals walk speed (value 7.000)
+Walks up the stairs onto the central platform
+  [PASS] standing on platform top (y = 2) (value 2.000)
+  [PASS] on the platform, grounded (value 0.917)
+Walks down the other stairs without falling
+  [PASS] back on the floor (value 0.000)
+  [PASS] stayed grounded on every tick (no stair hopping) (value 0.000)
+Jump height matches v^2 / 2g
+  [PASS] peak height (value 1.344)
+  [PASS] lands again (value 0.000)
+Crate (1.2 m) is too tall to walk over
+  [PASS] still on the floor (value 0.000)
+  [PASS] stopped in front of crate (value -14.950)
+Running jump lands on top of the crate
+  [PASS] stood on crate top (y = 1.2) (value 1.000)
+High-speed movement cannot pass through a wall
+  [PASS] still inside the arena (value -19.650)
+Same inputs give identical results (needed for networking)
+  [PASS] deterministic (value 0.000)
+  [PASS] never ends inside geometry (value 0.000)
+Line of sight
+  [PASS] clear view across open floor (value 0.000)
+  [PASS] central platform blocks a low view (value 0.000)
+  [PASS] ...but not a view above it (value 0.000)
+  [PASS] outer wall blocks (value 0.000)
+  [PASS] a line resting on the floor is not blocked (value 0.000)
+Echo recorder
+  [PASS] walking ~21 m leaves a movement echo every few metres (value 5.000)
+  [PASS] movement echoes are spaced by echo.move_distance (value 0.000)
+  [PASS] each movement echo carries its trail (value 0.000)
+  [PASS] jump echo time = take-off time (value 0.000)
+  [PASS] jump echo shown at the top of the arc (value 1.344)
+  [PASS] one jump makes exactly one jump echo (value 1.000)
+  [PASS] standing 11 s leaks 2 idle pulses (every 5 s) (value 2.000)
+  [PASS] history is capped to the window (value 301.000)
+  [PASS] echo delay is 2.0 s (120 ticks) (value 120.000)
+
+Ruins Courtyard (kit pieces)
+  [PASS] ruins map loads with its kit (value 606.000)
+  [PASS] all 8 spawns are clear of geometry (value 8.000)
+  [PASS] stands on the floor (value 0.000)
+  [PASS] walks up the stairs onto the centre (value 0.900)
+  [PASS] outer wall stops the player (value 17.597)
+  [PASS] window: line of sight passes (value 0.000)
+  [PASS] wall beside it: blocked (value 0.000)
+  [PASS] can see over a broken wall (value 0.000)
+  [PASS] crouch-height line is blocked (value 0.000)
+
+Station Core (Modular SciFi MegaKit)
+  [PASS] station map loads with its kit (value 332.000)
+  [PASS] all 8 spawns are clear of geometry (value 8.000)
+  [PASS] stands on the floor (value 0.000)
+  [PASS] walks up the north stairs onto the deck (value 2.000)
+  [PASS] walks up the east ramp (value 2.000)
+  [PASS] the deck side wall blocks (value 6.450)
+  [PASS] walks through the bunker doorway (value 17.073)
+  [PASS] outer wall stops the player (value 21.215)
+
+Neon Rooftops (Cyberpunk Game Kit)
+  [PASS] rooftops map loads with its kit (value 137.000)
+  [PASS] all 8 spawns are clear of geometry (value 8.000)
+  [PASS] every spawn stands on a roof (value 8.000)
+  [PASS] walks over a bridge down to the centre (value -0.950)
+  [PASS] walks over a bridge up to a corner roof (value 1.050)
+  [PASS] walking off the edge falls (value -24.206)
+
+Snare Grenade
+  [PASS] test arena has 5 pick-ups (value 5.000)
+  [PASS] inside a zone the top speed is slowed (value 3.150)
+  [PASS] a level throw lands 5-15 m ahead, on the floor (value 8.214)
+  [PASS] hits the wall and bursts in front of it (value 19.920)
+  [PASS] the fuse bursts it in the air (value 150.000)
+  [PASS] a player 4.5 m from the centre is inside (value 4.500)
+  [PASS] ...at 5.5 m outside (value 5.500)
+  [PASS] ...and 5 m above it outside (value 5.000)
+Weapons
+  [PASS] pistol: full damage at 5 m (value 24.000)
+  [PASS] pistol: less damage at 60 m (value 14.400)
+  [PASS] scatter: far more damage than the pistol up close (value 99.000)
+  [PASS] scatter: weak at 20 m (value 24.750)
+  [PASS] scatter: nothing beyond its range (value 0.000)
+  [PASS] rail: high impact at range (value 85.000)
+  [PASS] rail: slow, few shots (a miss is costly) (value 1.250)
+  [PASS] holding the trigger empties the magazine (value 12.000)
+  [PASS] ...at the weapon's fire rate (value 3.083)
+  [PASS] empty magazine starts reloading by itself (value 1.400)
+  [PASS] cannot fire while reloading (value 0.000)
+  [PASS] swapping takes a moment (value 0.350)
+  [PASS] cannot fire during the swap (value 0.000)
+  [PASS] fires after the swap (value 0.000)
+  [PASS] holstered weapon finished reloading (value 12.000)
+  [PASS] dead players cannot fire (value 0.000)
+  [PASS] scatter fires all its pellets (value 9.000)
+  [PASS] same shot number gives the same pattern on every PC (value 0.000)
+  [PASS] pellets stay inside the spread cone (value 5.482)
+  [PASS] rail has no spread (value 0.000)
+  [PASS] Pulse Scan fires when ready (value 0.000)
+  [PASS] ...and not again during its cooldown (value 14.983)
+  [PASS] scan cooldown counts down from 15 s (value 14.983)
+  [PASS] Phantom Clone: 12 s cooldown (value 12.000)
+  [PASS] dead players cannot use abilities (value 0.000)
+  [PASS] scan is ready again after its cooldown (value 0.000)
+  [PASS] GDD ability values from tuning.cfg (value 15.000)
+  [PASS] ray hits a player box at the front face (value 0.000)
+  [PASS] ray beside the box misses (value 0.000)
+  [PASS] shots stop at the central platform (value 0.000)
+
+91/91 checks passed
+<end of output>
+Test time =   0.01 sec
+----------------------------------------------------------
+Test Passed.
+"simulation" end time: Dec 18 17:36 India Standard Time
+"simulation" time elapsed: 00:00:00
+----------------------------------------------------------
+
+2/3 Testing: network
+2/3 Test: network
+Command: "E:/AFTERTRACE/build/Release/AftertraceNetTests.exe"
+Directory: E:/AFTERTRACE/build
+"network" start time: Dec 18 17:36 India Standard Time
+Output:
+----------------------------------------------------------
+Host starts
+  [PASS] host session opens its port
+Two players join the lobby
+  [PASS] Alice connect call
+  [PASS] Bob connect call (same name as host)
+  [PASS] both reach the lobby and see 3 players
+  [PASS] host lobby lists 3 players
+  [PASS] duplicate name made unique ("Hosty (2)")
+Character outfits
+  [PASS] outfit chosen before joining reaches the others
+  [PASS] outfit changes in the lobby (client and host) reach everyone
+Rejections
+  [PASS] different build is refused (version mismatch)
+  [PASS] 4th player refused when max is 3 (lobby full)
+Discovery
+  [PASS] LAN discovery finds the host
+  [PASS] advert has session name, player count and matching build
+Ready check
+  [PASS] not ready before players press Ready
+  [PASS] all ready after both press Ready
+Match start
+  [PASS] host starts the match
+  [PASS] both clients receive StartMatch
+  [PASS] map checksum sent
+  [PASS] players get different spawn points
+  [PASS] clients load the map
+Movement: host simulates, clients predict
+  Alice moved 20.01 m, host/client difference 0.000000 m, corrections 0
+  [PASS] host moved Alice according to her inputs
+  [PASS] host applied every one of Alice's commands
+  [PASS] Alice's prediction matches the host exactly
+  [PASS] correct prediction needs no corrections
+  Bob (deliberately mispredicting): corrections 160, final difference 0.000000 m
+  [PASS] wrong prediction is detected
+  [PASS] ...and corrected to the host's position
+Echoes
+  Bob received 7 echoes (3 of Alice's movement, 1 jumps); first after 154 ticks
+  [PASS] Bob receives Alice's movement echoes
+  [PASS] Bob receives Alice's jump echo
+  [PASS] no echo reaches a client before it is 2.0 s old
+  [PASS] nothing of Alice's arrives in the first 2 s of the match
+  [PASS] each echo arrives once
+  [PASS] host screen gets the same echoes as clients
+  [PASS] live echo tuning reaches clients
+Debug live positions are off by default
+  [PASS] snapshots carry no opponent positions
+Back to lobby
+  [PASS] clients told to return to lobby
+  [PASS] client state is Lobby again
+  [PASS] ready flags reset for the next match
+Combat over the network
+  [PASS] host's weapon choice reaches the lobby
+  [PASS] second match starts
+  [PASS] clients begin the second match
+  [PASS] match start carries weapon balance and loadout
+  [PASS] spawn protection: the first hit does nothing
+  [PASS] ...and the shooter is told the target was protected
+  [PASS] ...with no damage dealt
+  [PASS] shooting ends the shooter's spawn protection
+  [PASS] the victim is still protected
+  [PASS] Bob's protection ends when he fires
+  [PASS] a shot uses one round (predicted on the client)
+  [PASS] host agrees about Bob's ammo
+  Alice -> Bob at 34.0 m: Bob health 80 (expected about 80)
+  [PASS] pistol damage with distance falloff
+  [PASS] Bob is told he was hit
+  damage direction error 24.0 degrees (limit 25)
+  [PASS] damage direction is roughly right
+  [PASS] a non-fatal hit does not name the attacker
+  [PASS] Alice gets a hit (not kill) confirmation
+  [PASS] ...carrying the damage Bob took
+  Bob -> host: host health 80, 1 damage events, hit flags 1
+  [PASS] a client can damage the host
+  [PASS] ...and gets a hit confirmation
+  [PASS] Bob is eliminated and waits to respawn
+  [PASS] everyone hears about the elimination
+  [PASS] kill: host, Bob, Rail Shooter
+  [PASS] Alice gets the assist
+  [PASS] the kill says where Bob fell, body facing the killer
+  [PASS] scores: elimination +3, assist +1, a death
+  [PASS] Bob's own prediction knows he is down
+  [PASS] a dead player cannot move
+  [PASS] Bob respawns after 3 s with full health
+  [PASS] ...and full magazines
+  [PASS] Bob's client sees the respawn
+  [PASS] the host's rail shots (sky, kill) becomes a shot echo with a tracer
+  [PASS] both hits on Bob become damage echoes, one marked fatal
+  [PASS] an empty magazine reloads automatically
+  [PASS] ...and is full afterwards
+  [PASS] Bob's prediction of his weapons matches the host
+Abilities
+  [PASS] third match starts
+  [PASS] clients begin the third match
+  [PASS] match start carries ability settings
+  [PASS] Phantom Clone starts
+  [PASS] ...from where Bob stands
+  [PASS] clone goes on cooldown
+  [PASS] Pulse Scan returns a result to the scanner
+  scan at tick 202 from (-6.3, -17.0): 4 echoes (Bob: 3 real, 1 clone)
+  [PASS] the scan happens on the tick it was asked for
+  [PASS] Bob's route is revealed (through walls, within 15 m)
+  [PASS] ...and so is his clone's, with the clone tell
+  [PASS] nothing newer than 0.75 s is revealed
+  [PASS] nothing outside the 15 m radius is revealed
+  [PASS] a player 34 m away is not revealed
+  [PASS] a second scan right away is refused (cooldown)
+  [PASS] scan cooldown is running on the host
+  [PASS] the clone ends after its replay
+  [PASS] Bob did not move while his clone did
+  Bob ran 14.2 m; his clone's echoes reached 14.1 m from him (4 clone echoes)
+  [PASS] the clone leaves movement echoes that everyone receives
+  [PASS] the clone replays about the same distance
+  [PASS] while still, Bob leaves no genuine movement echoes
+  [PASS] using Pulse Scan leaves a pulse echo for others
+  [PASS] Bob's client predicts his clone cooldown
+Snare Grenade
+  [PASS] grenade match starts
+  [PASS] clients begin the grenade match
+  [PASS] match start carries the grenade settings
+  [PASS] all 5 pick-ups are there at the start
+  [PASS] walking over a pick-up gives a grenade
+  [PASS] the taken pick-up is gone for everyone, the others stay
+  [PASS] throwing uses the grenade
+  [PASS] the grenade bursts into a Snare zone
+  [PASS] ...at the host's feet
+  [PASS] clients see the zone, and the host in it, live
+  [PASS] ...at the host's real position
+  [PASS] inside the zone the host is slowed
+  speed inside the zone 3.15 m/s (walk 7.0 x 0.45)
+  [PASS] the pick-up comes back
+  [PASS] the zone ends after its duration
+  [PASS] ...and nobody is revealed or slowed any more
+Match flow: countdown, time limit, sudden death, results, rematch
+  [PASS] timed match starts
+  [PASS] clients receive the match rules
+  [PASS] the match opens with a countdown
+  [PASS] nobody can move during the countdown
+  [PASS] ...then the match starts
+  [PASS] a 2 s clock is running
+  [PASS] 0-0 at the time limit: sudden death
+  [PASS] no result yet
+  sudden death: host result 1, winner 0, alice got 1, bob got 1
+  [PASS] the first score in sudden death wins
+  [PASS] every client gets the result
+  [PASS] results list the winner first, with names
+  [PASS] the match is over
+  [PASS] nobody can move after the end
+  [PASS] rematch starts from the results screen
+  [PASS] the rematch has its own countdown
+  [PASS] still tied after sudden death: a draw
+  [PASS] the rematch starts from zero
+  [PASS] the rematch starts from zero
+  [PASS] the rematch starts from zero
+Host ends the session
+  [PASS] clients told the host left
+Joining an address with no host
+  [PASS] times out with a clear 'could not reach host'
+
+130/130 checks passed
+<end of output>
+Test time =  16.50 sec
+----------------------------------------------------------
+Test Passed.
+"network" end time: Dec 18 17:36 India Standard Time
+"network" time elapsed: 00:00:16
+----------------------------------------------------------
+
+3/3 Testing: assets
+3/3 Test: assets
+Command: "E:/AFTERTRACE/build/Release/AftertraceAssetTests.exe"
+Directory: E:/AFTERTRACE/build
+"assets" start time: Dec 18 17:36 India Standard Time
+Output:
+----------------------------------------------------------
+JSON reader
+  [PASS] parses a nested document (value 0.0000)
+  [PASS] arrays, numbers, literals (value 0.0000)
+  [PASS] string escapes and \u to UTF-8 (value 0.0000)
+  [PASS] missing keys are null, not a crash (value 0.0000)
+  [PASS] rejects malformed input with a message (value 0.0000)
+Character model (Universal Animation Library mannequin)
+  [PASS] loads UAL1_Standard.glb  (value 0.0000)
+  67 nodes, 1 meshes, 8546 vertices, 1 skins, 43 clips
+  [PASS] one skin with 65 joints (value 65.0000)
+  [PASS] 43 animation clips (value 43.0000)
+  [PASS] all clips the game uses are present (value 0.0000)
+  [PASS] nodes ordered parents-first (value 0.0000)
+  [PASS] about 1.8 m tall, feet at y = 0 (value 1.8287)
+  [PASS] rest pose reproduces the bind pose (skin matrices = identity) (value 0.0000)
+  [PASS] found hand and foot bones (value 0.0000)
+    hand_l -0.74 1.44 -0.07  hand_r 0.74 1.44 -0.07  foot_l z -0.036  ball_l z 0.113
+  [PASS] toes point to +Z (model faces yaw 0) (value 0.1490)
+  [PASS] left hand on the left (-X), not mirrored (value -0.7389)
+Animation
+  [PASS] jog loop has a sensible length (value 0.9333)
+  [PASS] looping wraps exactly one period later (value 0.0000)
+  [PASS] half a cycle later the pose has changed (value 0.3164)
+  [PASS] jogging body stays human-sized (no exploded bones) (value 1.5459)
+  [PASS] blended rotations stay normalised (value 0.0000)
+Outfits (Ultimate Modular Men)
+    Swat: wrist_l x -0.25, foot z -0.115, PT.L z 0.299, height 1.85
+  [PASS] all 11 outfits load with 62 joints, the 13 clips used, ~1.9 m, left hand on the left (value 11.0000)
+OBJ pieces (Ultimate Modular Ruins)
+  [PASS] wall piece loads (608 polygons, 2 materials from its .mtl) (value 2.0000)
+  [PASS] wall is 2 x 2 m, back face at z -0.25 (value 1.9984)
+  [PASS] stairs rise towards -x after mirroring (matches kit collision) (value -0.6755)
+  [PASS] normals are unit length (value 0.0001)
+Retargeting (Universal Animation Library -> Swat)
+  [PASS] jump, crouch, sprint and landing clips retarget onto the outfit rig (value 4.0000)
+  [PASS] arm, leg and spine directions match the source animation (value 0.9998)
+  [PASS] crouch lowers the hips like the source (value 0.4580)
+Weapon models (Sci-Fi Modular Guns)
+  [PASS] loads Pistol_1.gltf  (value 0.0000)
+  [PASS] Pistol_1.gltf: muzzle end is at -X (value 0.1209)
+  [PASS] loads Grenade_2.gltf  (value 0.0000)
+  [PASS] Grenade_2.gltf: muzzle end is at -X (value 0.1553)
+  [PASS] loads Sniper_2.gltf  (value 0.0000)
+  [PASS] Sniper_2.gltf: muzzle end is at -X (value 0.0853)
+  [PASS] pistol < scatter blaster < rail shooter in length (value 0.0000)
+
+35/35 checks passed
+<end of output>
+Test time =   0.41 sec
+----------------------------------------------------------
+Test Passed.
+"assets" end time: Dec 18 17:36 India Standard Time
+"assets" time elapsed: 00:00:00
+----------------------------------------------------------
+
+End testing: Dec 18 17:36 India Standard Time

@@ -1,0 +1,10 @@
+^E:\AFTERTRACE\BUILD\CMAKEFILES\3C886272F8E02AB9B5E8AA97C4D2E580\GENERATE.STAMP.RULE
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SE:/AFTERTRACE -BE:/AFTERTRACE/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file E:/AFTERTRACE/build/Aftertrace.sln
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd
