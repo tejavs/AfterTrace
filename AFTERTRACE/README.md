@@ -96,7 +96,7 @@ and only when a ray from the camera reaches one of its key points (`CollisionWor
   shooter's eye (pellet spread is a deterministic pattern from the shot number) against the map solids and the other
   players' boxes, applies distance falloff and a head multiplier above the shoulders, then sends `Damage` to the victim
   (amount, health, and a direction blurred by up to `combat.direction_jitter_deg`), `HitConfirm` to the shooter and
-  `Kill` + `Scores` to everyone. Health 100, +3 per elimination, +1 assist for damage in the 5 s before a kill,
+  `Kill` + `Scores` to everyone. Health 100, +3 per elimination, assists tracked (damage in the 5 s before a kill) but worth `score.assist` = 0 and hidden in free-for-all,
   respawn after 3 s at the spawn farthest from living opponents. Spawn protection ends when you shoot (or after
   `combat.spawn_protection_max` s); hits on a protected player do nothing and show a blue ring to the shooter.
 - **Shot and damage echoes**: every shot becomes a **Shot** echo (hologram aiming the weapon, with dashed tracers to
@@ -153,6 +153,21 @@ the host decides when an ability fires. Values: `tuning.cfg` `ability.*`.
   camera rises and turns towards them. It only uses echoes you already received, so it never shows where the killer
   is now.
 
+## Bots and practice (0.1.0-m7.6)
+Bots are host-side players with no network peer (`Player::bot`, `src/net/Bot.*`). Every tick `HostServer::stepBots`
+asks each bot's `BotBrain` for an `InputCmd`, which then goes through exactly the same simulation, hit checks and
+echo recording as a person's. A brain only learns what a person could: echoes as they become public (fed from the
+due-echo loop in `tick`), a rough source when hit (the same blurred direction as the damage indicator, plus a distance
+guess) and the results of its own Pulse Scans. It never reads live positions. It aims at its best clue (fresh and near),
+leading along the echo's trail by `lead`, with aim wobble, a turn-rate limit and a reaction delay; picks the weapon that
+suits the distance; strafes at a preferred range; roams between spawns and pick-ups (preferring ones in sight); jumps or
+detours when stuck; and never walks, drifts or jumps towards a drop of more than 4 m (probes along its keys, momentum
+and jump arc). Difficulty values: `tuning.cfg` `bot.<easy|normal|hard>.*`.
+- **Practice vs bots** (main menu): `HostSettings::practice` binds a random port, starts no LAN discovery and refuses
+  every connection. 1 to 7 bots, default 3.
+- **LAN lobby**: the host can add 0 to 7 bots; a friend joining a full lobby takes a bot's place.
+- `LobbyPlayer::isBot` (network format change, so the version is m7.6). Choices are saved in `user.cfg` (`bots.*`).
+
 ## Characters and animation (M4)
 `assets/models/characters/UAL1_Standard.glb` (Quaternius Universal Animation Library, CC0) is loaded by the game's own
 glTF loader, converted from glTF's right-handed space to the game's left-handed space (x mirrored), and drawn with GPU
@@ -168,6 +183,8 @@ E Pulse Scan, F Phantom Clone, Tab scores, F3 echo tuning, F5 reload tuning file
 ```powershell
 AFTERTRACE.exe --host --name Alice --autostart 2 --debug-players
 AFTERTRACE.exe --join 127.0.0.1 --name Bob --ready --walk
+AFTERTRACE.exe --practice --bots 3 --bot-skill 2 --autostart 4   # practice: 3 Hard bots (0 Easy, 1 Normal)
+AFTERTRACE.exe --host --bots 2 ...                  # LAN lobby with 2 bots
 AFTERTRACE.exe --screenshot out.png --frames 120     # save one frame and exit
 AFTERTRACE.exe ... --screenshot out.png --shot-at-match 5   # ...or 5 s into the match
 AFTERTRACE.exe ... --look-yaw 90                    # face east at match start (with --walk: walk east)

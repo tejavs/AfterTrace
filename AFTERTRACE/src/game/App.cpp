@@ -109,8 +109,8 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
 
     // First launch: open the guide (not for scripted test runs).
     if (options_.howToPage >= 0) howTo_.open(options_.howToPage);
-    else if (!tutorialSeen_ && !options_.host && options_.join.empty()) howTo_.open();
-    if (options_.host) hostGame();
+    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty()) howTo_.open();
+    if (options_.host || options_.practice) hostGame(options_.practice);
     else if (!options_.join.empty()) joinGame(options_.join);
     return true;
 }
@@ -191,6 +191,9 @@ void App::loadUserSettings() {
     tutorialSeen_ = user.getInt("ui.tutorial_seen", 0) != 0;
     matchTips_ = user.getInt("ui.match_tips", 1) != 0;
     matchMinutes_ = std::clamp(user.getInt("match.minutes", config_->getInt("match.duration_seconds", 360) / 60), 0, 30);
+    lanBots_ = std::clamp(user.getInt("bots.lan", 0), 0, net::kMaxPlayers - 1);
+    practiceBots_ = std::clamp(user.getInt("bots.practice", 3), 1, net::kMaxPlayers - 1);
+    botSkill_ = std::clamp(user.getInt("bots.skill", 1), 0, 2);
 }
 
 void App::saveUserSettings() {
@@ -205,14 +208,25 @@ void App::saveUserSettings() {
     out << "ui.tutorial_seen = " << (tutorialSeen_ ? 1 : 0) << "\n";
     out << "ui.match_tips = " << (matchTips_ ? 1 : 0) << "\n";
     out << "match.minutes = " << matchMinutes_ << "\n";
+    out << "bots.lan = " << lanBots_ << "\n";
+    out << "bots.practice = " << practiceBots_ << "\n";
+    out << "bots.skill = " << botSkill_ << "\n";
 }
 
 // ============================================================================ sessions
 
-void App::hostGame() {
+void App::applyBots() {
+    if (!host_) return;
+    const int count = host_->practice() ? practiceBots_ : lanBots_;
+    const auto skill = static_cast<net::BotSkill>(std::clamp(botSkill_, 0, 2));
+    host_->setBots(count, skill, net::BotParams::fromConfig(*config_, skill), kOutfitCount);
+}
+
+void App::hostGame(bool practice) {
     saveUserSettings();
     leaveSession();
     net::HostSettings hs;
+    hs.practice = practice;
     hs.port = static_cast<uint16_t>(config_->getInt("net.game_port", net::kDefaultGamePort));
     hs.discoveryPort = static_cast<uint16_t>(config_->getInt("net.discovery_port", net::kDefaultDiscoveryPort));
     hs.maxPlayers = config_->getInt("net.max_players", net::kMaxPlayers);
@@ -239,6 +253,9 @@ void App::hostGame() {
         mapChoices_.push_back({file, m.name.empty() ? file : m.name});
     }
     if (!mapChoices_.empty()) host_->setLobbyMapName(mapChoices_[static_cast<size_t>(mapChoice_)].second);
+    if (options_.bots >= 0) (practice ? practiceBots_ : lanBots_) = std::clamp(options_.bots, practice ? 1 : 0, net::kMaxPlayers - 1);
+    if (options_.botSkill >= 0) botSkill_ = std::clamp(options_.botSkill, 0, 2);
+    applyBots();
     screen_ = Screen::Lobby;
 }
 
@@ -1076,7 +1093,7 @@ void App::drawUI() {
 
 void App::drawMainMenu() {
     const float s = uiScale_;
-    if (beginPanel("##main", 460 * s, 470 * s)) {
+    if (beginPanel("##main", 460 * s, 530 * s)) {
         heading(titleFont_, "AFTERTRACE");
         ImGui::TextColored(kMuted, "Invisible opponents. Delayed echoes.");
         ImGui::Spacing();
@@ -1088,6 +1105,7 @@ void App::drawMainMenu() {
         ImGui::Spacing();
         const float w = ImGui::GetContentRegionAvail().x;
         if (bigButton("Host game", w)) hostGame();
+        if (bigButton("Practice vs bots", w)) hostGame(true);
         if (bigButton("Join game", w)) {
             saveUserSettings();
             browser_.start(static_cast<uint16_t>(config_->getInt("net.discovery_port", net::kDefaultDiscoveryPort)));
@@ -1172,7 +1190,7 @@ void App::drawConnecting() {
 void App::drawLobby() {
     const float s = uiScale_;
     const net::LobbyInfo& lobby = host_ ? host_->lobby() : client_->lobby();
-    if (beginPanel("##lobby", 800 * s, 690 * s)) {
+    if (beginPanel("##lobby", 800 * s, 760 * s)) {
         heading(titleFont_, "Lobby");
         ImGui::Text("%s", lobby.sessionName.c_str());
         if (host_ && !mapChoices_.empty()) {
@@ -1189,7 +1207,8 @@ void App::drawLobby() {
                 ImGui::EndCombo();
             }
             ImGui::SameLine();
-            ImGui::TextColored(kMuted, "   Mode: Echo Hunt    Players: %zu / %u", lobby.players.size(), lobby.maxPlayers);
+            ImGui::TextColored(kMuted, "   Mode: %s    Players: %zu / %u", host_->practice() ? "Practice" : "Echo Hunt",
+                               lobby.players.size(), lobby.maxPlayers);
         } else {
             ImGui::TextColored(kMuted, "Map: %s    Mode: Echo Hunt    Players: %zu / %u", lobby.mapName.c_str(),
                                lobby.players.size(), lobby.maxPlayers);
@@ -1226,7 +1245,7 @@ void App::drawLobby() {
         }
         ImGui::Spacing();
 
-        if (ImGui::BeginTable("players", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH, ImVec2(0, 250 * s))) {
+        if (ImGui::BeginTable("players", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_BordersInnerH, ImVec2(0, 215 * s))) {
             ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Character", ImGuiTableColumnFlags_WidthFixed, 110 * s);
             ImGui::TableSetupColumn("Weapons", ImGuiTableColumnFlags_WidthFixed, 200 * s);
@@ -1244,6 +1263,7 @@ void App::drawLobby() {
                 ImGui::TextColored(kMuted, "%s + %s", weaponShortName(p.loadout[0]), weaponShortName(p.loadout[1]));
                 ImGui::TableNextColumn();
                 if (p.isHost) ImGui::TextColored(kAccent, "Host");
+                else if (p.isBot) ImGui::TextColored(kMuted, "Bot");
                 else if (p.ready) ImGui::TextColored(kGood, "Ready");
                 else ImGui::TextColored(kMuted, "Not ready");
             }
@@ -1251,12 +1271,53 @@ void App::drawLobby() {
         }
 
         if (host_) {
-            ImGui::TextUnformatted("Friends can join from Join game, or by IP:");
-            for (const net::LocalAddress& a : localAddresses_)
-                ImGui::TextColored(kAccent, "   %s   (%s)", a.ip.c_str(), a.adapter.c_str());
-            if (localAddresses_.empty()) ImGui::TextColored(kWarn, "   No network adapter found.");
-            if (!host_->discoveryActive())
-                ImGui::TextColored(kWarn, "LAN discovery unavailable on this PC; friends must join by IP.");
+            if (host_->practice()) {
+                ImGui::TextColored(kAccent, "Practice: just you and the bots. Nobody on the LAN can see or join this game.");
+                ImGui::TextColored(kMuted, "Bots play by your rules: they only see echoes, not you.");
+            } else {
+                ImGui::TextUnformatted("Friends can join from Join game, or by IP:");
+                for (const net::LocalAddress& a : localAddresses_)
+                    ImGui::TextColored(kAccent, "   %s   (%s)", a.ip.c_str(), a.adapter.c_str());
+                if (localAddresses_.empty()) ImGui::TextColored(kWarn, "   No network adapter found.");
+                if (!host_->discoveryActive())
+                    ImGui::TextColored(kWarn, "LAN discovery unavailable on this PC; friends must join by IP.");
+            }
+            {
+                int& count = host_->practice() ? practiceBots_ : lanBots_;
+                const int minBots = host_->practice() ? 1 : 0;
+                const int humans = static_cast<int>(lobby.players.size()) - host_->botCount();
+                const int maxBots = std::max(minBots, static_cast<int>(lobby.maxPlayers) - humans);
+                char label[24];
+                ImGui::AlignTextToFramePadding();
+                ImGui::TextColored(kMuted, "Bots");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(120 * s);
+                std::snprintf(label, sizeof(label), count == 0 ? "None" : "%d", count);
+                if (ImGui::BeginCombo("##bots", label)) {
+                    for (int n = minBots; n <= maxBots; ++n) {
+                        std::snprintf(label, sizeof(label), n == 0 ? "None" : "%d", n);
+                        if (ImGui::Selectable(label, n == count)) {
+                            count = n;
+                            applyBots();
+                            saveUserSettings();
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::SameLine();
+                ImGui::TextColored(kMuted, "  Difficulty");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(140 * s);
+                if (ImGui::BeginCombo("##botskill", net::botSkillName(static_cast<net::BotSkill>(botSkill_)))) {
+                    for (int k = 0; k < 3; ++k)
+                        if (ImGui::Selectable(net::botSkillName(static_cast<net::BotSkill>(k)), k == botSkill_)) {
+                            botSkill_ = k;
+                            applyBots();
+                            saveUserSettings();
+                        }
+                    ImGui::EndCombo();
+                }
+            }
             {
                 static const int kMinutes[] = {3, 5, 6, 8, 10, 15, 0};
                 char label[32];
@@ -1449,13 +1510,12 @@ void App::drawResults() {
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
-        if (ImGui::BeginTable("##final", 6, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+        if (ImGui::BeginTable("##final", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
             ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 30 * s);
             ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
             ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed, 80 * s);
             ImGui::TableSetupColumn("Kills", ImGuiTableColumnFlags_WidthFixed, 70 * s);
             ImGui::TableSetupColumn("Deaths", ImGuiTableColumnFlags_WidthFixed, 70 * s);
-            ImGui::TableSetupColumn("Assists", ImGuiTableColumnFlags_WidthFixed, 70 * s);
             ImGui::TableHeadersRow();
             for (size_t i = 0; i < result_.scores.size(); ++i) {
                 const net::ScoreLine& l = result_.scores[i];
@@ -1473,8 +1533,6 @@ void App::drawResults() {
                 ImGui::Text("%u", l.kills);
                 ImGui::TableNextColumn();
                 ImGui::Text("%u", l.deaths);
-                ImGui::TableNextColumn();
-                ImGui::Text("%u", l.assists);
             }
             ImGui::EndTable();
         }

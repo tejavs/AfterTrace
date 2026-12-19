@@ -123,6 +123,7 @@ void write(ByteWriter& w, const LobbyInfo& l) {
         w.str(p.name);
         w.boolean(p.ready);
         w.boolean(p.isHost);
+        w.boolean(p.isBot);
         w.u8(p.outfit);
         w.u8(p.loadout[0]);
         w.u8(p.loadout[1]);
@@ -134,7 +135,7 @@ bool read(ByteReader& r, LobbyInfo& l) {
     if (count > kMaxPlayers) return false;
     l.players.resize(count);
     for (LobbyPlayer& p : l.players)
-        if (!(r.u8(p.id) && r.str(p.name) && r.boolean(p.ready) && r.boolean(p.isHost) && r.u8(p.outfit) &&
+        if (!(r.u8(p.id) && r.str(p.name) && r.boolean(p.ready) && r.boolean(p.isHost) && r.boolean(p.isBot) && r.u8(p.outfit) &&
               r.u8(p.loadout[0]) && r.u8(p.loadout[1])))
             return false;
     return true;

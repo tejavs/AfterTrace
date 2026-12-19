@@ -441,17 +441,17 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
         const float bw = 560.0f * s, bh = rowH * (static_cast<float>(lines.size()) + 2.0f);
         const ImVec2 p0(c.x - bw * 0.5f, c.y - bh * 0.5f);
         dl->AddRectFilled(p0, ImVec2(p0.x + bw, p0.y + bh), IM_COL32(6, 10, 22, 220), 8.0f * s);
-        const float cols[5] = {20, 280, 360, 440, 500};
-        const char* heads[5] = {"PLAYER", "SCORE", "K", "A", "D"};
-        for (int i = 0; i < 5; ++i)
+        const float cols[4] = {20, 300, 400, 480};  // assists are tracked but not shown in free-for-all
+        const char* heads[4] = {"PLAYER", "SCORE", "K", "D"};
+        for (int i = 0; i < 4; ++i)
             dl->AddText(ImVec2(p0.x + cols[i] * s, p0.y + rowH * 0.5f), IM_COL32(120, 220, 255, 230), heads[i]);
         float yy = p0.y + rowH * 1.5f;
         for (const net::ScoreLine& l : lines) {
             const DirectX::XMFLOAT3 pc = playerColor(l.id);
             const ImU32 col = l.id == localId_ ? IM_COL32(255, 230, 140, 255) : rgba(pc.x, pc.y, pc.z, 1.0f);
             dl->AddText(ImVec2(p0.x + cols[0] * s, yy), col, name(l.id).c_str());
-            const int vals[4] = {l.score, l.kills, l.assists, l.deaths};
-            for (int i = 0; i < 4; ++i) {
+            const int vals[3] = {l.score, l.kills, l.deaths};
+            for (int i = 0; i < 3; ++i) {
                 std::snprintf(buf, sizeof(buf), "%d", vals[i]);
                 dl->AddText(ImVec2(p0.x + cols[i + 1] * s, yy), IM_COL32(235, 245, 255, 240), buf);
             }

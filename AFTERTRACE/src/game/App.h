@@ -48,6 +48,9 @@ struct LaunchOptions {
     int loadoutA = -1, loadoutB = -1;  // testing: weapons (-1 = the saved ones)
     int howToPage = -1;        // testing: open the How to play guide at this page
     float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
+    bool practice = false;     // start a practice session (single player against bots)
+    int bots = -1;             // host: number of bots (-1 = the saved choice)
+    int botSkill = -1;         // host: 0 Easy, 1 Normal, 2 Hard (-1 = the saved choice)
 };
 
 // Application state machine: menus, lobby, match. Owns the host or client connection.
@@ -69,7 +72,8 @@ private:
     enum class Screen { MainMenu, Join, Connecting, Lobby, Match };
 
     // Session control
-    void hostGame();
+    void hostGame(bool practice = false);
+    void applyBots();
     void joinGame(const std::string& address);
     void leaveSession(const std::string& error = {});
     void beginMatch(const net::MatchStart& start);
@@ -197,6 +201,8 @@ private:
     net::MatchResult result_;
     bool showResults_ = false;
     int matchMinutes_ = 6;  // host's lobby choice (0 = no limit); user.cfg match.minutes
+    int lanBots_ = 0, practiceBots_ = 3;  // bots added in a LAN lobby / a practice session (user.cfg)
+    int botSkill_ = 1;                    // 0 Easy, 1 Normal, 2 Hard (user.cfg bots.skill)
     void drawResults();
     void drawMatchClock(ImDrawList* dl, ImVec2 centre, float top, float s);
     bool inputFrozen() const;

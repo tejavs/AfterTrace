@@ -461,13 +461,14 @@ int main() {
             check(length(k.pos - bob.predictor.state().pos) < 0.5f && yawErr < 0.05f,
                   "the kill says where Bob fell, body facing the killer");
         }
-        int hostScore = -1, aliceScore = -1, bobDeaths = -1;
+        int hostScore = -1, aliceScore = -1, aliceAssists = -1, bobDeaths = -1;
         for (const ScoreLine& l : alice.client.scores()) {
             if (l.id == HostServer::kLocalId) hostScore = l.score;
-            if (l.id == aliceId) aliceScore = l.score;
+            if (l.id == aliceId) { aliceScore = l.score; aliceAssists = l.assists; }
             if (l.id == bobId) bobDeaths = l.deaths;
         }
-        check(hostScore == 3 && aliceScore == 1 && bobDeaths == 1, "scores: elimination +3, assist +1, a death");
+        check(hostScore == combat.scoreElimination && aliceAssists == 1 && aliceScore == combat.scoreAssist && bobDeaths == 1,
+              "scores: elimination, assist counted (worth score.assist), a death");
         check(!bob.predictor.state().alive, "Bob's own prediction knows he is down");
         const Vec3 deadAt = bob.predictor.state().pos;
         run(20, [&](int) { bob.step(true, true, true); });
@@ -892,6 +893,96 @@ int main() {
         lonely.connect("127.0.0.1", kPort + 5, "Nobody", error);
         pumpUntil(nullptr, {&lonely}, 9.0, [&] { return lonely.state() == GameClient::State::Disconnected; });
         check(lonely.reason() == DisconnectReason::ConnectFailed, "times out with a clear 'could not reach host'");
+    }
+
+    std::printf("Bots\n");
+    {
+        // A LAN lobby full of bots still lets a friend in: they take a bot's place.
+        HostServer lan;
+        HostSettings ls = hs;
+        ls.port = kPort + 10;
+        ls.discoveryPort = kDiscoveryPort + 10;
+        ls.maxPlayers = 3;
+        check(lan.start(ls, error), "LAN host for the bot tests");
+        const BotParams normal = BotParams::fromConfig(config, BotSkill::Normal);
+        lan.setBots(5, BotSkill::Normal, normal, 6);
+        check(lan.botCount() == 2 && lan.lobby().players.size() == 3, "bots are capped by the free slots");
+        int botsInLobby = 0;
+        for (const LobbyPlayer& p : lan.lobby().players) botsInLobby += p.isBot && p.ready && !p.isHost ? 1 : 0;
+        check(botsInLobby == 2 && lan.allClientsReady(), "bots show in the lobby as ready bots");
+        bool distinct = true;
+        for (const LobbyPlayer& p : lan.lobby().players) distinct = distinct && p.loadout[0] != p.loadout[1];
+        check(distinct, "bots carry two different weapons");
+        GameClient carol;
+        check(carol.connect("127.0.0.1", ls.port, "Carol", error), "Carol connect call");
+        const bool in = pumpUntil(&lan, {&carol}, 3.0, [&] { return carol.state() == GameClient::State::Lobby; });
+        check(in && lan.botCount() == 1 && lan.lobby().players.size() == 3, "a joining player takes a bot's place");
+        carol.disconnect();
+        pumpUntil(&lan, {&carol}, 0.5, [&] { return false; });
+        lan.stop();
+
+        // Practice: nobody can find the session, and bots play a real match.
+        HostServer practice;
+        HostSettings ps = hs;
+        ps.port = kPort;  // ignored: practice takes any free port
+        ps.practice = true;
+        ps.maxPlayers = kMaxPlayers;
+        check(practice.start(ps, error), "practice session starts");
+        check(practice.practice() && !practice.discoveryActive(), "practice is hidden from the LAN");
+        practice.setBots(4, BotSkill::Hard, BotParams::fromConfig(config, BotSkill::Hard), 6);
+        check(practice.botCount() == 4 && practice.allClientsReady(), "four bots, ready to play");
+        practice.setMatchRules({});
+        check(practice.startMatch("ruins_courtyard.map", widen(root + "/assets/maps/ruins_courtyard.map"), params,
+                                  echoSettings, combat, false, error),
+              "practice match starts on Ruins Courtyard");
+        std::vector<uint8_t> botIds;
+        for (const LobbyPlayer& p : practice.lobby().players)
+            if (p.isBot) botIds.push_back(p.id);
+        std::vector<Vec3> last(botIds.size());
+        std::vector<float> walked(botIds.size(), 0.0f);
+        for (size_t i = 0; i < botIds.size(); ++i) last[i] = practice.snapshotFor(botIds[i]).self.pos;
+        int weaponKills = 0, falls = 0;
+        auto runPractice = [&](HostServer& h, int seconds) {
+            for (int t = 0; t < seconds * kTickRate; ++t) {
+                h.tick(1.0f / kTickRate);
+                if (t % 30 == 0) {
+                    h.service();
+                    for (size_t i = 0; i < botIds.size(); ++i) {
+                        const Snapshot s = h.snapshotFor(botIds[i]);
+                        if (s.self.alive) walked[i] += lengthXZ(s.self.pos - last[i]);
+                        last[i] = s.self.pos;
+                    }
+                }
+                for (const KillInfo& k : h.takeKills()) (k.killer == k.victim ? falls : weaponKills)++;
+                h.takeLocalEchoes();
+                h.takeLocalDamage();
+                h.takeLocalHitConfirms();
+            }
+        };
+        runPractice(practice, 150);
+        float least = 1e9f;
+        for (float w : walked) least = std::min(least, w);
+        std::printf("  bots: least walked %.0f m, %u shots, %d kills, %d falls\n", least, practice.botShots(), weaponKills,
+                    falls);
+        check(least > 40.0f, "every bot walks around the map");
+        check(practice.botShots() > 20, "bots shoot at what the echoes show");
+        check(weaponKills >= 1, "bots score eliminations");
+
+        // Rooftops: bots must not walk off the edge.
+        practice.returnToLobby();
+        check(practice.startMatch("neon_rooftops.map", widen(root + "/assets/maps/neon_rooftops.map"), params,
+                                  echoSettings, combat, false, error),
+              "practice match starts on Neon Rooftops");
+        for (size_t i = 0; i < botIds.size(); ++i) last[i] = practice.snapshotFor(botIds[i]).self.pos;
+        falls = 0;
+        std::fill(walked.begin(), walked.end(), 0.0f);
+        runPractice(practice, 90);
+        least = 1e9f;
+        for (float w : walked) least = std::min(least, w);
+        std::printf("  rooftops: %d falls, least walked %.0f m\n", falls, least);
+        check(falls <= 1, "bots rarely fall off the rooftops");
+        check(least > 30.0f, "...and still get around up there");
+        practice.stop();
     }
 
     std::printf("\n%d/%d checks passed\n", g_checks - g_failures, g_checks);

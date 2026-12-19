@@ -115,6 +115,7 @@ struct LobbyPlayer {
     std::string name;
     bool ready = false;
     bool isHost = false;
+    bool isBot = false;
     uint8_t outfit = 0;
     std::array<uint8_t, 2> loadout{0, 1};
 };

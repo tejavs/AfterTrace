@@ -227,7 +227,7 @@ void pageCombat(float s) {
               });
     ImGui::Spacing();
     ImGui::TextColored(kWarm, "Shooting gives you away: every shot leaves an echo of you aiming, 2 seconds later.");
-    para("Scoring: elimination +3, assist +1 (you damaged them in the 5 s before someone else's kill). "
+    para("Scoring: elimination +3. Everyone plays for themselves. "
          "An eliminated player's real body lies where they fell for 3 seconds, for everyone to see, then dissolves. "
          "You respawn after 3 seconds. Hold Tab for the scoreboard.");
 }
@@ -268,6 +268,11 @@ void pageAbilities(float s) {
     ImGui::TextColored(kAccent, "KILLER REPLAY");
     para("When you are eliminated, the killer's echoes you were shown in the last 6 seconds replay in order, "
          "through walls. Those were the clues you could have read.");
+    ImGui::Spacing();
+    ImGui::TextColored(kAccent, "Practice vs bots");
+    para("On your own? Press Practice vs bots on the main menu and pick how many bots and how good they are. Bots "
+         "play by your rules: they are invisible and only know what echoes, hits and their own scans tell them, so "
+         "your shots give you away to them too. A host can also add bots to a LAN lobby.");
 }
 
 void pageControls(float s) {

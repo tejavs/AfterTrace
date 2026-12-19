@@ -32,7 +32,7 @@ bool HostServer::start(const HostSettings& settings, std::string& error) {
 
     ENetAddress address{};
     address.host = ENET_HOST_ANY;
-    address.port = settings_.port;
+    address.port = settings_.practice ? 0 : settings_.port;  // practice: any free port, nobody is told it
     // A couple of spare peer slots so extra joiners get a clear "lobby full" instead of silence.
     host_ = enet_host_create(&address, kMaxPlayers + 2, kChannelCount, 0, 0);
     if (!host_) {
@@ -41,7 +41,7 @@ bool HostServer::start(const HostSettings& settings, std::string& error) {
         logf("Host: %s", error.c_str());
         return false;
     }
-    responder_.start(settings_.discoveryPort);
+    if (!settings_.practice) responder_.start(settings_.discoveryPort);
 
     Player local;
     local.id = kLocalId;
@@ -53,7 +53,8 @@ bool HostServer::start(const HostSettings& settings, std::string& error) {
     players_.push_back(local);
     phase_ = Phase::Lobby;
     rebuildLobby();
-    logf("Host: session started on UDP %u (max %d players)", settings_.port, settings_.maxPlayers);
+    if (settings_.practice) logf("Host: practice session started (single player with bots)");
+    else logf("Host: session started on UDP %u (max %d players)", settings_.port, settings_.maxPlayers);
     return true;
 }
 
@@ -131,7 +132,7 @@ void HostServer::rebuildLobby() {
     lobby_.maxPlayers = static_cast<uint8_t>(settings_.maxPlayers);
     lobby_.players.clear();
     for (const Player& p : players_)
-        if (p.joined) lobby_.players.push_back({p.id, p.name, p.ready, p.id == kLocalId, p.outfit, p.loadout});
+        if (p.joined) lobby_.players.push_back({p.id, p.name, p.ready, p.id == kLocalId, p.bot, p.outfit, p.loadout});
     lobbyDirty_ = true;
 }
 
@@ -146,9 +147,17 @@ void HostServer::handleConnect(ENetPeer* peer, uint32_t data) {
         logf("Host: rejected connection (%s)", describe(r));
         enet_peer_disconnect_later(peer, static_cast<uint32_t>(r));
     };
+    if (settings_.practice) return reject(DisconnectReason::LobbyFull);
     if (data != settings_.versionHash) return reject(DisconnectReason::VersionMismatch);
     if (phase_ == Phase::Match) return reject(DisconnectReason::MatchInProgress);
-    if (static_cast<int>(players_.size()) >= settings_.maxPlayers) return reject(DisconnectReason::LobbyFull);
+    if (static_cast<int>(players_.size()) >= settings_.maxPlayers) {
+        // A person takes a bot's place.
+        auto bot = std::find_if(players_.rbegin(), players_.rend(), [](const Player& q) { return q.bot; });
+        if (bot == players_.rend()) return reject(DisconnectReason::LobbyFull);
+        logf("Host: %s makes room for a joining player", bot->name.c_str());
+        players_.erase(std::next(bot).base());
+        rebuildLobby();
+    }
 
     uint8_t id = 1;
     while (find(id)) ++id;
@@ -301,6 +310,7 @@ void HostServer::respawn(Player& p, size_t spawnIndex) {
         p.start.spawnYaw = s.yawDeg * 3.14159265f / 180.0f;
     }
     p.recorder.reset(p.id, serverTick_, p.state.pos);
+    if (p.bot) p.brain.onSpawn(p.state.pos, p.start.spawnYaw, serverTick_);
 }
 
 void HostServer::setEchoSettings(const EchoSettings& s) {
@@ -362,6 +372,10 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
         p.clone = {};
         p.state.abilities = {};
         p.score = 0;
+        if (p.bot) {
+            p.lastQueuedSeq = p.lastProcessedSeq = 0;
+            p.brain.reset(p.id, matchId_, botParams_);
+        }
         respawn(p, i);
         p.start.matchId = matchId_;
         p.start.mapFile = mapFile;
@@ -389,7 +403,7 @@ void HostServer::returnToLobby() {
     localEchoes_.clear();
     for (Player& p : players_) {
         p.pending.clear();
-        if (p.id != kLocalId) p.ready = false;
+        if (p.id != kLocalId && !p.bot) p.ready = false;
         ByteWriter w;
         w.u8(static_cast<uint8_t>(Msg::ReturnToLobby));
         sendTo(p, w, kChannelReliable, true);
@@ -536,6 +550,7 @@ void HostServer::tick(float dt) {
     // Nobody moves, shoots or uses abilities during the countdown and after the end (looking around is fine).
     const bool frozen = matchPhase_ == MatchPhase::Countdown || matchPhase_ == MatchPhase::Over;
 
+    stepBots();
     std::vector<Echo> recorded;
     for (size_t i = 0; i < players_.size(); ++i) {
         Player& p = players_[i];
@@ -585,8 +600,10 @@ void HostServer::tick(float dt) {
         ByteWriter w;
         w.u8(static_cast<uint8_t>(Msg::Echo));
         write(w, *it);
-        for (Player& p : players_)
+        for (Player& p : players_) {
             if (p.peer && p.joined) sendTo(p, w, kChannelReliable, true);
+            if (p.bot) p.brain.seeEcho(*it, serverTick_);
+        }
         localEchoes_.push_back(std::move(*it));
         it = pendingEchoes_.erase(it);
     }
@@ -729,6 +746,12 @@ void HostServer::applyDamage(Player& attacker, Player& victim, float amount, int
     info.fromYaw = std::atan2(to.x, to.z) + jitter;
     info.fatal = fatal;
     info.attacker = fatal ? attacker.id : 255;  // the killer is announced anyway; plain hits stay anonymous
+    if (victim.bot) {
+        // A bot "hears" the hit like a person reads the damage indicator: a direction, and a distance guess.
+        jitterState_ = jitterState_ * 1664525u + 1013904223u;
+        const float guess = 0.7f + 0.6f * static_cast<float>(jitterState_ >> 8) / 16777216.0f;
+        victim.brain.onDamaged(victim.state.pos + forwardXZ(info.fromYaw) * (lengthXZ(to) * guess), serverTick_);
+    }
     if (victim.id == kLocalId) {
         localDamage_.push_back(info);
     } else if (victim.peer) {
@@ -890,7 +913,9 @@ void HostServer::pulseScan(Player& scanner, std::vector<Echo>& echoes) {
         s.echoes.push_back(std::move(c));
     }
 
-    if (scanner.id == kLocalId) {
+    if (scanner.bot) {
+        for (const Echo& e : s.echoes) scanner.brain.seeEcho(e, serverTick_);
+    } else if (scanner.id == kLocalId) {
         localScans_.push_back(s);
     } else if (scanner.peer) {
         ByteWriter w;
@@ -1010,6 +1035,69 @@ std::vector<KillInfo> HostServer::takeKills() {
     std::vector<KillInfo> out;
     out.swap(kills_);
     return out;
+}
+
+// ============================================================================ bots
+
+int HostServer::botCount() const {
+    return static_cast<int>(std::count_if(players_.begin(), players_.end(), [](const Player& p) { return p.bot; }));
+}
+
+uint32_t HostServer::botShots() const {
+    uint32_t n = 0;
+    for (const Player& p : players_)
+        if (p.bot) n += p.brain.shotsFired();
+    return n;
+}
+
+void HostServer::setBots(int count, BotSkill skill, const BotParams& params, int outfitCount) {
+    if (phase_ != Phase::Lobby) return;
+    botSkill_ = skill;
+    botParams_ = params;
+    players_.erase(std::remove_if(players_.begin(), players_.end(), [](const Player& p) { return p.bot; }), players_.end());
+    static const char* const kNames[] = {"Vega", "Orin", "Kestrel", "Nyx", "Brick", "Juno", "Ash", "Sable", "Rook", "Echo-9"};
+    const int room = settings_.maxPlayers - static_cast<int>(players_.size());
+    count = std::clamp(count, 0, std::max(0, room));
+    uint32_t r = 0x9E3779B9u ^ static_cast<uint32_t>(count * 31 + static_cast<int>(skill));
+    auto next = [&r](uint32_t n) {
+        r = r * 1664525u + 1013904223u;
+        return n ? (r >> 8) % n : 0u;
+    };
+    for (int i = 0; i < count; ++i) {
+        Player b;
+        uint8_t id = 1;
+        while (find(id)) ++id;
+        b.id = id;
+        b.bot = true;
+        b.joined = true;
+        b.ready = true;
+        b.name = std::string("Bot ") + kNames[static_cast<size_t>(i) % std::size(kNames)];
+        b.outfit = static_cast<uint8_t>(next(static_cast<uint32_t>(std::clamp(outfitCount, 1, kMaxOutfits))));
+        b.loadout[0] = static_cast<uint8_t>(next(kWeaponCount));
+        b.loadout[1] = static_cast<uint8_t>((b.loadout[0] + 1 + next(kWeaponCount - 1)) % kWeaponCount);
+        players_.push_back(b);
+    }
+    rebuildLobby();
+    logf("Host: %d %s bot%s", count, botSkillName(skill), count == 1 ? "" : "s");
+}
+
+void HostServer::stepBots() {
+    BotView v;
+    v.tick = serverTick_;
+    v.world = &world_;
+    v.map = &map_;
+    v.move = &params_;
+    v.combat = &combat_;
+    v.echoDelay = echoSettings_.delay;
+    for (Player& p : players_) {
+        if (!p.bot) continue;
+        v.self = &p.state;
+        InputCmd cmd = p.brain.think(v);
+        if (p.pending.size() < kMaxPendingCmds) {
+            p.pending.push_back(cmd);
+            p.lastQueuedSeq = cmd.seq;
+        }
+    }
 }
 
 } // namespace at::net

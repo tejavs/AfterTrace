@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(Aftertrace VERSION 0.1.0 LANGUAGES C CXX)
 
 # Milestone tag shown in the menu/title so every player can confirm they run the same build.
-set(AT_MILESTONE "m7.5")
+set(AT_MILESTONE "m7.6")
 set(AT_VERSION "${PROJECT_VERSION}-${AT_MILESTONE}")
 file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "${AT_VERSION}")
 

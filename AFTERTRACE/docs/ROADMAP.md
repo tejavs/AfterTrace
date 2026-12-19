@@ -10,7 +10,7 @@
 | M5 | Ruins arena and characters: OBJ loader, piece kits with collision, Ruins Courtyard map, 11 outfits picked in the lobby, Universal Animation Library retargeted onto them, host picks the map | Done |
 | M6 | Combat: Sci-Fi Modular Guns as first-person weapons and on echoes, host hit checks, two weapons, auto-reload, health, death/respawn, shot and damage echoes, HUD, kill feed | Done |
 | M7 | Abilities (Pulse Scan, Phantom Clone) and killer-echo replay (animated) | Done |
-| M8 | Match flow and UI: scores, assists, rounds, settings (countdown, timer, sudden death, results and rematch done early in 0.1.0-m7.1; Station Core and Neon Rooftops maps added in 0.1.0-m7.2; Snare Grenade pick-ups in 0.1.0-m7.3; own echoes hidden and stronger hit feedback in 0.1.0-m7.4; fallen bodies in 0.1.0-m7.5) | Next |
+| M8 | Match flow and UI: scores, rounds, settings (assists tracked but hidden and worth 0 in free-for-all, kept for a later team mode; countdown, timer, sudden death, results and rematch done early in 0.1.0-m7.1; Station Core and Neon Rooftops maps added in 0.1.0-m7.2; Snare Grenade pick-ups in 0.1.0-m7.3; own echoes hidden and stronger hit feedback in 0.1.0-m7.4; fallen bodies in 0.1.0-m7.5; bots and Practice vs bots in 0.1.0-m7.6) | Next |
 | M9 | Audio, polish, test report, handoff ZIP | |
 
 Art sources and licenses: `docs/DEPENDENCIES.md`.

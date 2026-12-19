@@ -1,4 +1,4 @@
-AFTERTRACE - LAN test build (M7.5)
+AFTERTRACE - LAN test build (M7.6)
 ================================
 
 NEW TO THE GAME?
@@ -37,7 +37,7 @@ WHAT THIS BUILD IS
   it (quick hits add up). Yellow + HEADSHOT for a head hit; red ring + ELIMINATED for a kill.
   An eliminated player's real body shows where they fell for 3 seconds, visible to
   everyone, then dissolves.
-  An elimination scores 3, an assist (damage in the 5 s before someone else's kill) 1.
+  An elimination scores 3. Everyone plays for themselves; there are no assists.
   You respawn after 3 seconds, protected until you fire (up to 6 seconds); hitting a
   protected player shows a blue ring and "TARGET SPAWN-PROTECTED (no damage)".
   ABILITIES (cooldowns shown at the bottom of the screen):
@@ -62,6 +62,13 @@ WHAT THIS BUILD IS
   picks Rematch (same map, scores reset) or Back to lobby.
   The host can tick "Debug: show players' live positions" in the lobby to see
   everyone as solid characters while testing the connection.
+
+PRACTICE VS BOTS (single player)
+  Press "Practice vs bots" on the main menu. Pick 1 to 7 bots and Easy, Normal or Hard
+  in the lobby, then Start match. Nobody on the LAN can see or join a practice game.
+  Bots play by the same rules as you: they are invisible, and they only know what
+  echoes, hits and their own Pulse Scans tell them. Shooting gives you away to them too.
+  A host can also add bots to a normal LAN lobby; a friend who joins takes a bot's place.
 
 INSTALL
   1. Extract the whole ZIP to a folder (do not run the game from inside the ZIP).

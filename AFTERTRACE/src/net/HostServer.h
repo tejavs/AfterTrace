@@ -1,4 +1,5 @@
 #pragma once
+#include "net/Bot.h"
 #include "net/Discovery.h"
 #include "net/Protocol.h"
 #include "sim/Collision.h"
@@ -21,6 +22,7 @@ struct HostSettings {
     uint8_t hostOutfit = 0;
     std::array<uint8_t, 2> hostLoadout{0, 1};
     uint32_t versionHash = 0;  // 0 = this build
+    bool practice = false;     // single player against bots: hidden from the LAN, nobody can join
 };
 
 // The host's authoritative game: lobby, player list, movement of every player, snapshots.
@@ -55,6 +57,13 @@ public:
     void setLocalOutfit(uint8_t outfit);
     void setLocalLoadout(std::array<uint8_t, 2> loadout);
     void setLobbyMapName(const std::string& name);
+    // Bots (lobby only): replaces the current bots with `count` new ones (capped by free slots).
+    // outfitCount: how many character outfits the game has (bots pick one at random).
+    void setBots(int count, BotSkill skill, const BotParams& params, int outfitCount);
+    int botCount() const;
+    BotSkill botSkill() const { return botSkill_; }
+    bool practice() const { return settings_.practice; }
+    uint32_t botShots() const;  // testing: shots all bots have fired this match
 
     void submitLocalInput(const InputCmd& cmd);
     Snapshot snapshotFor(uint8_t id) const;
@@ -99,6 +108,8 @@ private:
         uint16_t kills = 0, deaths = 0, assists = 0;
         int16_t score = 0;
         _ENetPeer* peer = nullptr;
+        bool bot = false;  // played by the host (no peer); `brain` makes its input commands
+        BotBrain brain;
         PlayerState state;
         std::deque<InputCmd> pending;
         uint32_t lastQueuedSeq = 0;
@@ -174,6 +185,10 @@ private:
     std::vector<uint32_t> pickupBackTick_;  // per map pick-up: 0 = there, else the tick it comes back
     uint16_t nextGrenadeId_ = 1;
     uint8_t testGrenades_ = 0;  // testing: grenades given at every spawn
+    // Bots
+    BotSkill botSkill_ = BotSkill::Normal;
+    BotParams botParams_;
+    void stepBots();
 
     EchoSettings echoSettings_;
     std::vector<Echo> pendingEchoes_;  // recorded, not yet old enough to show

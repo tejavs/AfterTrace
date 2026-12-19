@@ -87,6 +87,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             else if (a == L"--frames" && hasNext) screenshotFrame = _wtoi(argv[++i]);
             else if (a == L"--name" && hasNext) options.name = narrow(argv[++i]);
             else if (a == L"--host") options.host = true;
+            else if (a == L"--practice") options.practice = true;
+            else if (a == L"--bots" && hasNext) options.bots = _wtoi(argv[++i]);
+            else if (a == L"--bot-skill" && hasNext) options.botSkill = _wtoi(argv[++i]);
             else if (a == L"--join" && hasNext) options.join = narrow(argv[++i]);
             else if (a == L"--autostart" && hasNext) options.autoStartPlayers = _wtoi(argv[++i]);
             else if (a == L"--ready") options.autoReady = true;
