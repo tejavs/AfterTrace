@@ -156,13 +156,15 @@ void write(ByteWriter& w, const MatchStart& m) {
     w.f32(m.rules.countdown);
     w.f32(m.rules.duration);
     w.f32(m.rules.suddenDeath);
+    w.u8(m.rules.rounds);
+    w.f32(m.rules.roundBreak);
 }
 bool read(ByteReader& r, MatchStart& m) {
     return r.u16(m.matchId) && r.str(m.mapFile) && r.u32(m.mapHash) && read(r, m.params) &&
            read(r, m.spawnPos) && r.f32(m.spawnYaw) && r.boolean(m.debugShowPlayers) && read(r, m.echo) &&
            read(r, m.combat) && r.u8(m.loadout[0]) && r.u8(m.loadout[1]) && m.loadout[0] < at::kWeaponCount &&
            m.loadout[1] < at::kWeaponCount && r.f32(m.rules.countdown) && r.f32(m.rules.duration) &&
-           r.f32(m.rules.suddenDeath);
+           r.f32(m.rules.suddenDeath) && r.u8(m.rules.rounds) && r.f32(m.rules.roundBreak) && m.rules.rounds >= 1;
 }
 
 void write(ByteWriter& w, const at::Echo& e) {
@@ -291,6 +293,7 @@ void write(ByteWriter& w, const std::vector<ScoreLine>& s) {
         w.u16(s[i].deaths);
         w.u16(s[i].assists);
         w.u16(static_cast<uint16_t>(s[i].score));
+        w.u8(s[i].roundWins);
     }
 }
 bool read(ByteReader& r, std::vector<ScoreLine>& s) {
@@ -299,7 +302,8 @@ bool read(ByteReader& r, std::vector<ScoreLine>& s) {
     s.resize(n);
     for (ScoreLine& l : s) {
         uint16_t score = 0;
-        if (!(r.u8(l.id) && r.u16(l.kills) && r.u16(l.deaths) && r.u16(l.assists) && r.u16(score))) return false;
+        if (!(r.u8(l.id) && r.u16(l.kills) && r.u16(l.deaths) && r.u16(l.assists) && r.u16(score) && r.u8(l.roundWins)))
+            return false;
         l.score = static_cast<int16_t>(score);
     }
     return true;
@@ -337,6 +341,8 @@ void write(ByteWriter& w, const Snapshot& s) {
     }
     w.u8(static_cast<uint8_t>(s.phase));
     w.u32(s.phaseEndTick);
+    w.u8(s.round);
+    w.u8(s.roundWinner);
     w.u32(s.pickups);
     w.u8(static_cast<uint8_t>(std::min<size_t>(s.grenades.size(), 255)));
     for (size_t i = 0; i < s.grenades.size() && i < 255; ++i) {
@@ -369,7 +375,7 @@ bool read(ByteReader& r, Snapshot& s) {
     for (PlayerSnapshot& o : s.others)
         if (!(r.u8(o.id) && read(r, o.pos))) return false;
     uint8_t phase = 0;
-    if (!(r.u8(phase) && r.u32(s.phaseEndTick)) || phase > 3) return false;
+    if (!(r.u8(phase) && r.u32(s.phaseEndTick) && r.u8(s.round) && r.u8(s.roundWinner)) || phase > 4) return false;
     s.phase = static_cast<MatchPhase>(phase);
     uint8_t n = 0;
     if (!(r.u32(s.pickups) && r.u8(n))) return false;
@@ -392,6 +398,7 @@ void write(ByteWriter& w, const MatchResult& m) {
     w.u16(m.matchId);
     w.u8(m.winner);
     w.boolean(m.suddenDeath);
+    w.u8(m.rounds);
     const size_t n = std::min<size_t>(m.scores.size(), kMaxPlayers);
     w.u8(static_cast<uint8_t>(n));
     for (size_t i = 0; i < n; ++i) {
@@ -401,18 +408,21 @@ void write(ByteWriter& w, const MatchResult& m) {
         w.u16(s.deaths);
         w.u16(s.assists);
         w.u16(static_cast<uint16_t>(s.score));
+        w.u8(s.roundWins);
         w.str(i < m.names.size() ? m.names[i] : std::string());
     }
 }
 bool read(ByteReader& r, MatchResult& m) {
     uint8_t n = 0;
-    if (!(r.u16(m.matchId) && r.u8(m.winner) && r.boolean(m.suddenDeath) && r.u8(n)) || n > kMaxPlayers) return false;
+    if (!(r.u16(m.matchId) && r.u8(m.winner) && r.boolean(m.suddenDeath) && r.u8(m.rounds) && r.u8(n)) || n > kMaxPlayers)
+        return false;
     m.scores.resize(n);
     m.names.resize(n);
     for (size_t i = 0; i < n; ++i) {
         ScoreLine& s = m.scores[i];
         uint16_t score = 0;
-        if (!(r.u8(s.id) && r.u16(s.kills) && r.u16(s.deaths) && r.u16(s.assists) && r.u16(score) && r.str(m.names[i])))
+        if (!(r.u8(s.id) && r.u16(s.kills) && r.u16(s.deaths) && r.u16(s.assists) && r.u16(score) && r.u8(s.roundWins) &&
+              r.str(m.names[i])))
             return false;
         s.score = static_cast<int16_t>(score);
     }

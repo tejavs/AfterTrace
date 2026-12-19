@@ -982,6 +982,66 @@ int main() {
         std::printf("  rooftops: %d falls, least walked %.0f m\n", falls, least);
         check(falls <= 1, "bots rarely fall off the rooftops");
         check(least > 30.0f, "...and still get around up there");
+
+        std::printf("Rounds\n");
+        practice.returnToLobby();
+        MatchRules rr;
+        rr.countdown = 1;
+        rr.duration = 25;
+        rr.suddenDeath = 10;
+        rr.rounds = 3;
+        rr.roundBreak = 2;
+        practice.setMatchRules(rr);
+        check(practice.startMatch("ruins_courtyard.map", widen(root + "/assets/maps/ruins_courtyard.map"), params,
+                                  echoSettings, combat, false, error),
+              "best-of-3 match starts");
+        check(practice.round() == 1 && practice.matchStartFor(HostServer::kLocalId).rules.rounds == 3,
+              "round 1 of 3, and clients are told how many rounds");
+        bool sawRoundOver = false, scoresReset = false, roundInSnapshot = false;
+        uint8_t lastRound = 1;
+        MatchResult rounds;
+        bool gotRounds = false;
+        for (int t = 0; t < (3 * (1 + 25 + 10 + 2) + 5) * kTickRate && !gotRounds; ++t) {
+            practice.tick(1.0f / kTickRate);
+            if (practice.matchPhase() == MatchPhase::RoundOver) sawRoundOver = true;
+            if (practice.round() != lastRound) {
+                lastRound = practice.round();
+                bool allZero = true;
+                for (const ScoreLine& l : practice.scores()) allZero = allZero && l.score == 0;
+                scoresReset = scoresReset || allZero;
+                const Snapshot s = practice.snapshotFor(HostServer::kLocalId);
+                roundInSnapshot = s.round == lastRound && s.self.alive;
+            }
+            practice.takeKills();
+            practice.takeLocalEchoes();
+            practice.takeLocalDamage();
+            practice.takeLocalHitConfirms();
+            gotRounds = practice.takeLocalResult(rounds);
+        }
+        int totalWins = 0, best = 0;
+        for (const ScoreLine& l : rounds.scores) {
+            totalWins += l.roundWins;
+            best = std::max<int>(best, l.roundWins);
+        }
+        std::printf("  rounds: played %u, winner %d with %d round wins\n", lastRound, rounds.winner == 255 ? -1 : rounds.winner,
+                    best);
+        check(gotRounds && rounds.rounds == 3, "the match ends after its rounds");
+        check(sawRoundOver && lastRound >= 2, "a break between rounds, then the next round");
+        check(scoresReset && roundInSnapshot, "each round starts from zero points, everyone alive, round in snapshots");
+        check(totalWins <= static_cast<int>(lastRound), "at most one winner per round");
+        check(rounds.winner == 255 || (!rounds.scores.empty() && rounds.scores[0].id == rounds.winner),
+              "results list the winner first");
+        check(lastRound == 3 || best >= 2, "a match ends early only once someone has 2 of 3 rounds");
+        {
+            ByteWriter w;
+            write(w, rounds);
+            ByteReader r(w.data().data(), w.data().size());
+            MatchResult back;
+            check(read(r, back) && back.rounds == 3 && back.scores.size() == rounds.scores.size() &&
+                      back.scores[0].roundWins == rounds.scores[0].roundWins,
+                  "round wins survive the network format");
+        }
+        practice.setMatchRules({});
         practice.stop();
     }
 

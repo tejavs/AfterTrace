@@ -161,6 +161,7 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/game/HowToPlay.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/game/LocalPlayer.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/game/MapScene.cpp"
+  "E:/Repos/PcGames/AFTERTRACE/src/game/Settings.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/game/WeaponModels.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
@@ -194,6 +195,7 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/game/HowToPlay.h"
   "E:/Repos/PcGames/AFTERTRACE/src/game/LocalPlayer.h"
   "E:/Repos/PcGames/AFTERTRACE/src/game/MapScene.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/game/Settings.h"
   "E:/Repos/PcGames/AFTERTRACE/src/game/WeaponModels.h"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")

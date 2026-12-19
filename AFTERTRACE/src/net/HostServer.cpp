@@ -355,6 +355,9 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
     pickupBackTick_.assign(map_.pickups.size(), 0);
     phase_ = Phase::Match;
     hasLocalResult_ = false;
+    rules_.rounds = std::clamp<uint8_t>(rules_.rounds, 1, 9);
+    round_ = 1;
+    roundWinner_ = 255;
     if (rules_.countdown > 0) {
         matchPhase_ = MatchPhase::Countdown;
         phaseEndTick_ = static_cast<uint32_t>(rules_.countdown * kTickRate);
@@ -369,6 +372,7 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
         p.pending.clear();
         p.start = {};
         p.kills = p.deaths = p.assists = 0;
+        p.roundWins = 0;
         p.clone = {};
         p.state.abilities = {};
         p.score = 0;
@@ -445,16 +449,74 @@ void HostServer::stepMatchPhase() {
                 phaseEndTick_ = serverTick_ + static_cast<uint32_t>(rules_.suddenDeath * kTickRate);
                 logf("Host: match %u: tied at the time limit, sudden death", matchId_);
             } else {
-                endMatch();
+                endRound();
             }
         }
         break;
     case MatchPhase::SuddenDeath:
-        if (uniqueLeader() >= 0 || serverTick_ >= phaseEndTick_) endMatch();
+        if (uniqueLeader() >= 0 || serverTick_ >= phaseEndTick_) endRound();
+        break;
+    case MatchPhase::RoundOver:
+        if (serverTick_ >= phaseEndTick_) startNextRound();
         break;
     case MatchPhase::Over:
         break;
     }
+}
+
+int HostServer::roundsLeader() const {
+    int best = -1, leader = -1, count = 0;
+    for (const Player& p : players_) {
+        if (!p.joined) continue;
+        if (p.roundWins > best) {
+            best = p.roundWins;
+            leader = p.id;
+            count = 1;
+        } else if (p.roundWins == best) {
+            ++count;
+        }
+    }
+    return count == 1 ? leader : -1;
+}
+
+void HostServer::endRound() {
+    const int leader = uniqueLeader();
+    roundWinner_ = leader < 0 ? 255 : static_cast<uint8_t>(leader);
+    if (rules_.rounds <= 1) return endMatch();
+    if (Player* w = leader < 0 ? nullptr : find(static_cast<uint8_t>(leader))) ++w->roundWins;
+    broadcastScores();
+    const int needed = rules_.rounds / 2 + 1;
+    int most = 0;
+    for (const Player& p : players_)
+        if (p.joined) most = std::max<int>(most, p.roundWins);
+    const Player* w = leader < 0 ? nullptr : find(static_cast<uint8_t>(leader));
+    logf("Host: match %u: round %u of %u: %s", matchId_, round_, rules_.rounds, w ? (w->name + " wins it").c_str() : "draw");
+    if (most >= needed || round_ >= rules_.rounds) return endMatch();
+    matchPhase_ = MatchPhase::RoundOver;
+    phaseEndTick_ = serverTick_ + std::max<uint32_t>(1, static_cast<uint32_t>(rules_.roundBreak * kTickRate));
+    for (Player& p : players_) p.clone.active = false;
+}
+
+void HostServer::startNextRound() {
+    ++round_;
+    grenades_.clear();
+    snares_.clear();
+    pickupBackTick_.assign(map_.pickups.size(), 0);
+    for (size_t i = 0; i < players_.size(); ++i) {
+        Player& p = players_[i];
+        p.score = 0;
+        p.clone = {};
+        respawn(p, (i + round_) % std::max<size_t>(1, map_.spawns.size()));
+    }
+    if (rules_.countdown > 0) {
+        matchPhase_ = MatchPhase::Countdown;
+        phaseEndTick_ = serverTick_ + static_cast<uint32_t>(rules_.countdown * kTickRate);
+    } else {
+        matchPhase_ = MatchPhase::Playing;
+        phaseEndTick_ = rules_.duration > 0 ? serverTick_ + static_cast<uint32_t>(rules_.duration * kTickRate) : 0;
+    }
+    broadcastScores();
+    logf("Host: match %u: round %u of %u", matchId_, round_, rules_.rounds);
 }
 
 void HostServer::endMatch() {
@@ -464,19 +526,22 @@ void HostServer::endMatch() {
     for (Player& p : players_) p.clone.active = false;
     MatchResult r;
     r.matchId = matchId_;
-    const int leader = uniqueLeader();
+    const bool multi = rules_.rounds > 1;
+    const int leader = multi ? roundsLeader() : uniqueLeader();
     r.winner = leader < 0 ? 255 : static_cast<uint8_t>(leader);
     r.suddenDeath = sudden;
+    r.rounds = rules_.rounds;
     std::vector<const Player*> order;
     for (const Player& p : players_)
         if (p.joined) order.push_back(&p);
-    std::stable_sort(order.begin(), order.end(), [](const Player* a, const Player* b) {
+    std::stable_sort(order.begin(), order.end(), [multi](const Player* a, const Player* b) {
+        if (multi && a->roundWins != b->roundWins) return a->roundWins > b->roundWins;
         if (a->score != b->score) return a->score > b->score;
         if (a->kills != b->kills) return a->kills > b->kills;
         return a->deaths < b->deaths;
     });
     for (const Player* p : order) {
-        r.scores.push_back({p->id, p->kills, p->deaths, p->assists, p->score});
+        r.scores.push_back({p->id, p->kills, p->deaths, p->assists, p->score, p->roundWins});
         r.names.push_back(p->name);
     }
     localResult_ = r;
@@ -521,6 +586,8 @@ Snapshot HostServer::snapshotFor(uint8_t id) const {
             s.spawnYaw = p.start.spawnYaw;
             s.phase = matchPhase_;
             s.phaseEndTick = phaseEndTick_;
+            s.round = round_;
+            s.roundWinner = roundWinner_;
             s.respawnTicks = p.state.alive || p.respawnTick <= serverTick_
                                  ? 0 : static_cast<uint16_t>(std::min<uint32_t>(p.respawnTick - serverTick_, 65535));
         } else {
@@ -548,7 +615,8 @@ void HostServer::tick(float dt) {
 
     stepMatchPhase();
     // Nobody moves, shoots or uses abilities during the countdown and after the end (looking around is fine).
-    const bool frozen = matchPhase_ == MatchPhase::Countdown || matchPhase_ == MatchPhase::Over;
+    const bool frozen = matchPhase_ == MatchPhase::Countdown || matchPhase_ == MatchPhase::Over ||
+                        matchPhase_ == MatchPhase::RoundOver;
 
     stepBots();
     std::vector<Echo> recorded;
@@ -584,7 +652,7 @@ void HostServer::tick(float dt) {
         if (!p.state.alive && p.respawnTick != 0 && serverTick_ >= p.respawnTick) respawn(p, pickSpawn(p));
     stepClones(dt, recorded);
     stepGrenades(dt);
-    if (matchPhase_ != MatchPhase::Over) stepPickups();
+    if (matchPhase_ != MatchPhase::Over && matchPhase_ != MatchPhase::RoundOver) stepPickups();
 
     // New echoes wait on the host until they are old enough; nobody receives them earlier.
     for (Echo& e : recorded) {
@@ -819,7 +887,7 @@ void HostServer::kill(Player& victim, Player* killer, int weapon) {
 void HostServer::broadcastScores() {
     scores_.clear();
     for (const Player& p : players_)
-        if (p.joined) scores_.push_back({p.id, p.kills, p.deaths, p.assists, p.score});
+        if (p.joined) scores_.push_back({p.id, p.kills, p.deaths, p.assists, p.score, p.roundWins});
     ByteWriter w;
     w.u8(static_cast<uint8_t>(Msg::Scores));
     write(w, scores_);

@@ -1,4 +1,4 @@
-AFTERTRACE - LAN test build (M7.6)
+AFTERTRACE - LAN test build (M8)  
 ================================
 
 NEW TO THE GAME?
@@ -60,6 +60,12 @@ WHAT THIS BUILD IS
   Most points wins. If the top score is tied when time runs out, SUDDEN DEATH: up to
   60 more seconds, and the next point wins. Then everyone sees the results; the host
   picks Rematch (same map, scores reset) or Back to lobby.
+  ROUNDS. The host can make a match "Best of 3" or "Best of 5" in the lobby. Each round
+  lasts the chosen length; most points takes the round (ties go to sudden death), and the
+  first to win most of the rounds takes the match. Points reset every round; kills and
+  deaths add up. A short break between rounds shows who won it.
+  During a match the top right shows your place, your points and who leads. Hold Tab
+  for the full scoreboard (round wins too, in a multi-round match).
   The host can tick "Debug: show players' live positions" in the lobby to see
   everyone as solid characters while testing the connection.
 
@@ -102,8 +108,16 @@ CONTROLS
   E                Pulse Scan                 F       Phantom Clone
   G                throw a Snare Grenade
   Tab (hold)       scoreboard                 Esc menu: "Reduce flashes" option
+  (These are the default keys: change any of them in Settings > Keys.)
   F3               echo tuning panel (host can change values live; others see them)
   F12              save a screenshot next to the exe
+
+SETTINGS (main menu, lobby, or Esc during a match)
+  Mouse & view: mouse sensitivity, invert Y, field of view (70-120).
+  Display: borderless fullscreen or a window size, VSync, menu and HUD size.
+  Audio: master and effects volume (the game has no sound yet; it comes in M9).
+  Keys: click an action and press the new key or mouse button (mouse 4 / 5 work too).
+  Everything is saved in user.cfg next to the game.
 
 TROUBLESHOOTING
   "My hits do nothing": you are probably hitting a player who just spawned (blue

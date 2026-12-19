@@ -52,6 +52,8 @@ public:
     void setMatchRules(const MatchRules& r) { rules_ = r; }
     MatchPhase matchPhase() const { return matchPhase_; }
     uint32_t phaseEndTick() const { return phaseEndTick_; }
+    uint8_t round() const { return round_; }              // current round (1-based)
+    uint8_t roundWinner() const { return roundWinner_; }  // winner of the last finished round (255 = draw)
     bool takeLocalResult(MatchResult& out);  // the host's own copy of MatchOver
     // Lobby: the host's own outfit, and the map shown in the lobby (startMatch uses its own argument).
     void setLocalOutfit(uint8_t outfit);
@@ -106,7 +108,8 @@ private:
         uint32_t respawnTick = 0;                  // while dead
         std::array<uint32_t, 16> lastHitBy{};      // by attacker id: tick of their last damage (0 = none)
         uint16_t kills = 0, deaths = 0, assists = 0;
-        int16_t score = 0;
+        int16_t score = 0;         // this round
+        uint8_t roundWins = 0;
         _ENetPeer* peer = nullptr;
         bool bot = false;  // played by the host (no peer); `brain` makes its input commands
         BotBrain brain;
@@ -143,6 +146,9 @@ private:
     void kill(Player& victim, Player* killer, int weapon);
     void stepMatchPhase();
     int uniqueLeader() const;  // id of the only player with the top score, or -1 when tied
+    int roundsLeader() const;  // id of the only player with the most round wins, or -1
+    void endRound();
+    void startNextRound();
     void endMatch();
     void broadcastScores();
     void pulseScan(Player& scanner, std::vector<Echo>& echoes);
@@ -175,6 +181,8 @@ private:
     MatchRules rules_;
     MatchPhase matchPhase_ = MatchPhase::Playing;
     uint32_t phaseEndTick_ = 0;
+    uint8_t round_ = 1;
+    uint8_t roundWinner_ = 255;
     MatchResult localResult_;
     bool hasLocalResult_ = false;
     uint32_t serverTick_ = 0;

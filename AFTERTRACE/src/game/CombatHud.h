@@ -31,6 +31,10 @@ public:
     void onHitConfirm(const net::HitConfirm& h);
     void onKill(const net::KillInfo& k);
     void setScores(const std::vector<net::ScoreLine>& s) { scores_ = s; }
+    void setRounds(uint8_t rounds, uint8_t round) {  // multi-round matches: the scoreboard shows round wins
+        rounds_ = rounds;
+        round_ = round;
+    }
     // The local gun fired (prediction): kick, flash, and tracers from `muzzle` along `dirs`.
     void onLocalShot(int weapon, Vec3 muzzle, Vec3 eye, const std::vector<Vec3>& dirs, const CollisionWorld& world);
 
@@ -90,6 +94,7 @@ private:
     std::vector<Tracer> tracers_;
     std::vector<FeedLine> feed_;
     std::vector<net::ScoreLine> scores_;
+    uint8_t rounds_ = 1, round_ = 1;
     bool reduceFlashes_ = false;
     int replayEchoes_ = 0;
     mutable uint8_t lastGrenades_ = 0;  // to notice a pick-up

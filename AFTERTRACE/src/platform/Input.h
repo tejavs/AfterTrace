@@ -19,6 +19,12 @@ public:
     float mouseDX() const { return dx_; }
     float mouseDY() const { return dy_; }
     float wheel() const { return wheel_; }
+    // The first key or mouse button pressed this frame (0 = none); used to rebind keys.
+    int firstPressed() const {
+        for (int vk = 1; vk < 256; ++vk)
+            if (pressed_[static_cast<size_t>(vk)]) return vk;
+        return 0;
+    }
 
     // Captured = cursor hidden and confined to the window, mouse drives the camera.
     void setCaptured(HWND hwnd, bool captured);

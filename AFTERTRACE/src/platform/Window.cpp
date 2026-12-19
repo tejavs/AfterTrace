@@ -3,6 +3,8 @@
 
 #include <windowsx.h>
 
+#include <algorithm>
+
 namespace at {
 
 static const wchar_t* kWindowClass = L"AftertraceWindow";
@@ -41,6 +43,30 @@ bool Window::create(const wchar_t* title, int width, int height, Input* input) {
     width_ = cr.right;
     height_ = cr.bottom;
     return true;
+}
+
+void Window::setDisplayMode(bool fullscreen, int w, int h) {
+    if (!hwnd_) return;
+    MONITORINFO mi{sizeof(mi)};
+    GetMonitorInfoW(MonitorFromWindow(hwnd_, MONITOR_DEFAULTTONEAREST), &mi);
+    fullscreen_ = fullscreen;
+    if (fullscreen) {
+        SetWindowLongPtrW(hwnd_, GWL_STYLE, WS_POPUP | WS_VISIBLE);
+        const RECT& r = mi.rcMonitor;
+        SetWindowPos(hwnd_, HWND_TOP, r.left, r.top, r.right - r.left, r.bottom - r.top,
+                     SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    } else {
+        const DWORD style = WS_OVERLAPPEDWINDOW | WS_VISIBLE;
+        SetWindowLongPtrW(hwnd_, GWL_STYLE, style);
+        RECT r{0, 0, w, h};
+        AdjustWindowRect(&r, style, FALSE);
+        const RECT& work = mi.rcWork;
+        const int ww = std::min<int>(r.right - r.left, work.right - work.left);
+        const int wh = std::min<int>(r.bottom - r.top, work.bottom - work.top);
+        SetWindowPos(hwnd_, HWND_NOTOPMOST, work.left + ((work.right - work.left) - ww) / 2,
+                     work.top + ((work.bottom - work.top) - wh) / 2, ww, wh, SWP_FRAMECHANGED | SWP_SHOWWINDOW);
+    }
+    if (input_) input_->reclip(hwnd_);
 }
 
 void Window::destroy() {
@@ -124,6 +150,10 @@ LRESULT Window::wndProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     case WM_RBUTTONUP:   input_->onKey(VK_RBUTTON, false); return 0;
     case WM_MBUTTONDOWN: input_->onKey(VK_MBUTTON, true); return 0;
     case WM_MBUTTONUP:   input_->onKey(VK_MBUTTON, false); return 0;
+    case WM_XBUTTONDOWN:
+    case WM_XBUTTONUP:
+        input_->onKey(GET_XBUTTON_WPARAM(w) == XBUTTON1 ? VK_XBUTTON1 : VK_XBUTTON2, m == WM_XBUTTONDOWN);
+        return TRUE;
     case WM_MOUSEWHEEL:
         input_->onWheel(static_cast<float>(GET_WHEEL_DELTA_WPARAM(w)) / WHEEL_DELTA);
         return 0;

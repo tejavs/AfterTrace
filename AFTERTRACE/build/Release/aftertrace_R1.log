@@ -1,0 +1,85 @@
+[13:43:50.747] AFTERTRACE 0.1.0-m8 starting
+[13:43:50.748] Config: loaded 113 values
+[13:43:51.083] GPU: NVIDIA GeForce GTX 1660 Ti (feature level B100)
+[13:43:51.386] Config: loaded 36 values
+[13:43:51.394] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[13:43:51.713] Map scene: 606 pieces, 676682 vertices, 383398 triangles, 23 materials
+[13:43:51.801] Character: mannequin loaded, 43 clips
+[13:43:52.399] Character: guns are held by Middle1.R
+[13:43:52.399] Character: 11/11 outfits loaded (684 ms)
+[13:43:52.423] Weapons: 3/3 gun models loaded
+[13:43:52.437] Host: practice session started (single player with bots)
+[13:43:52.443] Map: 'Neon Rooftops' loaded, 0 boxes, 137 pieces, 77 solids, 8 spawns, 5 pickups
+[13:43:52.445] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[13:43:52.455] Map: 'Station Core' loaded, 0 boxes, 332 pieces, 228 solids, 8 spawns, 5 pickups
+[13:43:52.456] Map: 'Test Arena' loaded, 27 boxes, 0 pieces, 0 solids, 8 spawns, 5 pickups
+[13:43:52.456] Host: 4 Hard bots
+[13:43:52.462] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[13:43:52.462] Host: match 1 started on Ruins Courtyard with 5 players
+[13:43:52.464] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[13:43:52.465] Match 1: Ruins Courtyard
+[13:43:54.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:43:54.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:43:54.460] Pos: host sees player 1 at (-15.500, 0.000, 15.500)
+[13:43:54.460] Pos: host sees player 2 at (15.500, 0.000, -15.500)
+[13:43:54.460] Pos: host sees player 3 at (-15.500, 0.000, -15.500)
+[13:43:54.460] Pos: host sees player 4 at (3.000, 0.000, 15.500)
+[13:43:55.460] Host: match 1: go
+[13:43:56.461] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:43:56.461] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:43:56.461] Pos: host sees player 1 at (-10.340, 0.000, 13.559)
+[13:43:56.461] Pos: host sees player 2 at (10.819, 0.000, -16.609)
+[13:43:56.461] Pos: host sees player 3 at (-16.436, 0.000, -10.164)
+[13:43:56.461] Pos: host sees player 4 at (0.410, 0.000, 17.322)
+[13:43:58.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:43:58.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:43:58.460] Pos: host sees player 1 at (-9.206, 0.000, 8.715)
+[13:43:58.460] Pos: host sees player 2 at (0.281, 0.000, -9.890)
+[13:43:58.460] Pos: host sees player 3 at (-8.692, 0.000, -12.544)
+[13:43:58.460] Pos: host sees player 4 at (3.890, 0.000, 17.597)
+[13:44:00.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:00.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:00.460] Pos: host sees player 1 at (-9.051, 0.000, 8.390)
+[13:44:00.460] Pos: host sees player 2 at (-4.731, 0.000, -4.464)
+[13:44:00.460] Pos: host sees player 3 at (-9.712, 1.167, -8.390)
+[13:44:00.460] Pos: host sees player 4 at (0.495, 0.000, 17.322)
+[13:44:02.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:02.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:02.460] Pos: host sees player 1 at (-8.649, 0.000, 11.100)
+[13:44:02.460] Pos: host sees player 2 at (-13.631, 0.000, -2.364)
+[13:44:02.460] Pos: host sees player 3 at (-13.704, 0.000, -3.207)
+[13:44:02.460] Pos: host sees player 4 at (-3.834, 0.000, 17.597)
+[13:44:03.193] Hit: Bot Vega -> Bot Orin (Scatter Blaster) 17 damage, health 100 -> 83 (2 missed shots before)
+[13:44:04.011] Grenade: Bot Nyx picked up a Snare Grenade (now 1)
+[13:44:04.110] Hit: Bot Nyx -> Bot Kestrel (Pulse Pistol) 24 damage, health 100 -> 76 (7 missed shots before)
+[13:44:04.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:04.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:04.460] Pos: host sees player 1 at (-11.350, 0.000, 8.370)
+[13:44:04.460] Pos: host sees player 2 at (-8.901, 0.000, -0.956)
+[13:44:04.460] Pos: host sees player 3 at (-5.229, 0.000, 0.564)
+[13:44:04.460] Pos: host sees player 4 at (-0.306, 0.000, 10.870)
+[13:44:05.960] Hit: Bot Vega -> Bot Kestrel (Scatter Blaster) 11 damage, health 76 -> 65 (2 missed shots before)
+[13:44:05.960] Hit: Bot Nyx -> Bot Vega (Pulse Pistol) 24 damage, health 100 -> 76 (3 missed shots before)
+[13:44:06.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:06.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:06.460] Pos: host sees player 1 at (-11.811, 0.000, 8.487)
+[13:44:06.460] Pos: host sees player 2 at (-4.383, 0.000, -1.237)
+[13:44:06.460] Pos: host sees player 3 at (-6.938, 0.000, 4.126)
+[13:44:06.460] Pos: host sees player 4 at (0.866, 0.000, 14.481)
+[13:44:07.460] Host: match 1: tied at the time limit, sudden death
+[13:44:08.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:08.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:08.460] Pos: host sees player 1 at (-9.624, 0.000, 11.198)
+[13:44:08.460] Pos: host sees player 2 at (-6.517, 1.167, 1.509)
+[13:44:08.460] Pos: host sees player 3 at (-2.501, 0.000, 10.258)
+[13:44:08.460] Pos: host sees player 4 at (6.062, 0.000, 8.283)
+[13:44:08.460] Host: match 1: round 1 of 3: draw
+[13:44:10.460] Pos: me (15.500, 0.000, 15.500) corrections 0
+[13:44:10.460] Pos: host sees player 0 at (15.500, 0.000, 15.500)
+[13:44:10.460] Pos: host sees player 1 at (-9.624, 0.000, 11.052)
+[13:44:10.460] Pos: host sees player 2 at (-7.579, 0.000, -1.007)
+[13:44:10.460] Pos: host sees player 3 at (-2.156, 0.000, 9.661)
+[13:44:10.460] Pos: host sees player 4 at (5.906, 0.000, 8.915)
+[13:44:10.560] Screenshot saved
+[13:44:10.868] Host: session stopped
+[13:44:10.914] Clean shutdown

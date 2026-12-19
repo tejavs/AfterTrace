@@ -22,6 +22,9 @@
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\MapScene.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\Settings.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\WeaponModels.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -61,6 +64,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\game\MapScene.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\game\Settings.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\game\WeaponModels.h">

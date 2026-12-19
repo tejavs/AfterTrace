@@ -103,13 +103,19 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
         loadout_ = {static_cast<uint8_t>(options_.loadoutA), static_cast<uint8_t>(options_.loadoutB)};
 
     setupImGui();
+    applyDisplay();
     window_->setMessageHook([](HWND h, UINT m, WPARAM w, LPARAM l) {
         return ImGui_ImplWin32_WndProcHandler(h, m, w, l) != 0;
     });
 
     // First launch: open the guide (not for scripted test runs).
+    if (options_.settingsTab >= 0) {
+        settingsOpen_ = true;
+        settingsTab_ = options_.settingsTab;
+    }
     if (options_.howToPage >= 0) howTo_.open(options_.howToPage);
-    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty()) howTo_.open();
+    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty() && options_.settingsTab < 0)
+        howTo_.open();
     if (options_.host || options_.practice) hostGame(options_.practice);
     else if (!options_.join.empty()) joinGame(options_.join);
     return true;
@@ -132,7 +138,7 @@ void App::setupImGui() {
     ImGui_ImplWin32_Init(window_->hwnd());
     ImGui_ImplDX11_Init(renderer_->device(), renderer_->context());
 
-    uiScale_ = std::max(1.0f, ImGui_ImplWin32_GetDpiScaleForHwnd(window_->hwnd()));
+    dpiScale_ = std::max(1.0f, ImGui_ImplWin32_GetDpiScaleForHwnd(window_->hwnd()));
     wchar_t winDir[MAX_PATH] = {};
     GetWindowsDirectoryW(winDir, MAX_PATH);
     std::wstring fonts = std::wstring(winDir) + L"\\Fonts\\";
@@ -144,7 +150,13 @@ void App::setupImGui() {
                      ? io.Fonts->AddFontFromFileTTF(toUtf8(fonts + L"segoeuib.ttf").c_str(), 44.0f)
                      : body;
 
+    applyStyle();
+}
+
+void App::applyStyle() {
+    uiScale_ = dpiScale_ * settings_.uiScale;
     ImGuiStyle& style = ImGui::GetStyle();
+    style = ImGuiStyle();
     ImGui::StyleColorsDark();
     style.WindowRounding = 10;
     style.FrameRounding = 6;
@@ -187,10 +199,13 @@ void App::loadUserSettings() {
     const int a = user.getInt("player.weapon1", 0), b = user.getInt("player.weapon2", 1);
     if (a != b && a >= 0 && b >= 0 && a < kWeaponCount && b < kWeaponCount)
         loadout_ = {static_cast<uint8_t>(a), static_cast<uint8_t>(b)};
+    settings_.load(user, *config_);
     reduceFlashes_ = user.getInt("fx.reduce_flashes", 0) != 0;
     tutorialSeen_ = user.getInt("ui.tutorial_seen", 0) != 0;
     matchTips_ = user.getInt("ui.match_tips", 1) != 0;
     matchMinutes_ = std::clamp(user.getInt("match.minutes", config_->getInt("match.duration_seconds", 360) / 60), 0, 30);
+    matchRounds_ = user.getInt("match.rounds", 1);
+    if (matchRounds_ != 3 && matchRounds_ != 5) matchRounds_ = 1;
     lanBots_ = std::clamp(user.getInt("bots.lan", 0), 0, net::kMaxPlayers - 1);
     practiceBots_ = std::clamp(user.getInt("bots.practice", 3), 1, net::kMaxPlayers - 1);
     botSkill_ = std::clamp(user.getInt("bots.skill", 1), 0, 2);
@@ -208,6 +223,8 @@ void App::saveUserSettings() {
     out << "ui.tutorial_seen = " << (tutorialSeen_ ? 1 : 0) << "\n";
     out << "ui.match_tips = " << (matchTips_ ? 1 : 0) << "\n";
     out << "match.minutes = " << matchMinutes_ << "\n";
+    out << "match.rounds = " << matchRounds_ << "\n";
+    settings_.save(out);
     out << "bots.lan = " << lanBots_ << "\n";
     out << "bots.practice = " << practiceBots_ << "\n";
     out << "bots.skill = " << botSkill_ << "\n";
@@ -310,6 +327,8 @@ void App::beginMatch(const net::MatchStart& start) {
     net::MatchStart localStart = start;
     if (options_.lookYawDeg > -999) localStart.spawnYaw = options_.lookYawDeg * 3.14159265f / 180.0f;
     local_.reset(localStart, &matchWorld_);
+    local_.setKeys({settings_.key(Action::Forward), settings_.key(Action::Back), settings_.key(Action::Left),
+                    settings_.key(Action::Right), settings_.key(Action::Fire)});
     if (options_.lookPitchDeg != 0) local_.setPitch(options_.lookPitchDeg * 3.14159265f / 180.0f);
     matchDebugPlayers_ = start.debugShowPlayers;
     others_.clear();
@@ -325,6 +344,9 @@ void App::beginMatch(const net::MatchStart& start) {
     matchRules_ = start.rules;
     matchPhase_ = start.rules.countdown > 0 ? net::MatchPhase::Countdown : net::MatchPhase::Playing;
     phaseEndTick_ = 0;
+    round_ = 1;
+    roundWinner_ = 255;
+    hud_.setRounds(start.rules.rounds, 1);
     showResults_ = false;
     replay_ = {};
     hud_.reset(start.combat, host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0));
@@ -345,6 +367,9 @@ void App::hostStartMatch() {
     rules.countdown = config_->getFloat("match.countdown_seconds", 3.0f);
     rules.duration = options_.matchSeconds >= 0 ? options_.matchSeconds : matchMinutes_ * 60.0f;
     rules.suddenDeath = config_->getFloat("match.sudden_death_seconds", 60.0f);
+    rules.rounds = static_cast<uint8_t>(rules.duration > 0 ? matchRounds_ : 1);
+    if (options_.rounds > 0) rules.rounds = static_cast<uint8_t>(std::clamp(options_.rounds, 1, 9));
+    rules.roundBreak = config_->getFloat("match.round_break_seconds", 5.0f);
     host_->setMatchRules(rules);
     std::string error;
     host_->setTestGrenades(options_.testGrenades);
@@ -362,6 +387,11 @@ void App::hostReturnToLobby() {
     setCaptured(false);
     pauseOpen_ = false;
     screen_ = Screen::Lobby;
+}
+
+void App::applyDisplay() {
+    window_->setDisplayMode(settings_.fullscreen, settings_.windowW, settings_.windowH);
+    renderer_->setVsync(settings_.vsync);
 }
 
 void App::setCaptured(bool captured) {
@@ -414,10 +444,28 @@ void App::frame() {
         if (echoPanelOpen_ && screen_ == Screen::Match) setCaptured(false);  // free the mouse for the sliders
     }
 
+    // Settings: a key press while rebinding, Esc closes.
+    if (settingsOpen_) {
+        if (rebinding_ >= 0) {
+            const int vk = input_->firstPressed();
+            if (vk == VK_ESCAPE) {
+                rebinding_ = -1;
+            } else if (vk != 0 && bindableKey(vk)) {
+                settings_.bind(static_cast<Action>(rebinding_), vk);
+                local_.setKeys({settings_.key(Action::Forward), settings_.key(Action::Back), settings_.key(Action::Left),
+                                settings_.key(Action::Right), settings_.key(Action::Fire)});
+                rebinding_ = -1;
+                saveUserSettings();
+            }
+        } else if (input_->pressed(VK_ESCAPE)) {
+            settingsOpen_ = false;
+        }
+    }
+
     // Match input: mouse capture, pause menu, look, jump
     if (screen_ == Screen::Match) {
-        if (howTo_.isOpen()) {
-            // The guide handles Esc itself (closes, back to the pause menu).
+        if (howTo_.isOpen() || settingsOpen_) {
+            // The guide and the settings handle Esc themselves (close, back to the pause menu).
         } else if (showResults_) {
             if (input_->captured()) setCaptured(false);  // the results screen needs the mouse
         } else if (input_->pressed(VK_ESCAPE)) {
@@ -434,14 +482,16 @@ void App::frame() {
             local_.blockFireUntilRelease();  // the click that grabs the mouse is not a shot
         }
         if (input_->captured()) {
-            local_.look(*input_, config_->getFloat("input.mouse_sensitivity", 0.0022f));
-            if (input_->pressed(VK_SPACE)) local_.queueJump();
-            if (input_->pressed('1')) local_.selectSlot(0);
-            if (input_->pressed('2')) local_.selectSlot(1);
-            if (input_->pressed('Q') || input_->wheel() != 0) local_.toggleSlot();
-            if (input_->pressed('E')) local_.queueAbility(net::kButtonScan);
-            if (input_->pressed('F')) local_.queueAbility(net::kButtonClone);
-            if (input_->pressed('G')) local_.queueAbility(net::kButtonGrenade);
+            const float sens = config_->getFloat("input.mouse_sensitivity", 0.0022f) * settings_.sensitivity;
+            local_.look(*input_, sens, settings_.invertY ? -sens : sens);
+            auto key = [this](Action act) { return input_->pressed(settings_.key(act)); };
+            if (key(Action::Jump)) local_.queueJump();
+            if (key(Action::Weapon1)) local_.selectSlot(0);
+            if (key(Action::Weapon2)) local_.selectSlot(1);
+            if (key(Action::SwapWeapon) || input_->wheel() != 0) local_.toggleSlot();
+            if (key(Action::Scan)) local_.queueAbility(net::kButtonScan);
+            if (key(Action::Clone)) local_.queueAbility(net::kButtonClone);
+            if (key(Action::Grenade)) local_.queueAbility(net::kButtonGrenade);
         }
     } else if (input_->captured()) {
         setCaptured(false);
@@ -455,8 +505,8 @@ void App::tick(float dt) {
     }
     const bool active = ((input_->captured() && !pauseOpen_) || options_.autoWalk) && !inputFrozen();
     Input scripted;
-    if (options_.autoWalk) scripted.onKey('W', true);
-    if (options_.autoFire) scripted.onKey(VK_LBUTTON, true);
+    if (options_.autoWalk) scripted.onKey(static_cast<UINT>(settings_.key(Action::Forward)), true);
+    if (options_.autoFire) scripted.onKey(static_cast<UINT>(settings_.key(Action::Fire)), true);
     if (options_.autoScanAt >= 0 && matchTicks_ == static_cast<uint32_t>(options_.autoScanAt * kTickRate))
         local_.queueAbility(net::kButtonScan);
     if (options_.autoCloneAt >= 0 && matchTicks_ == static_cast<uint32_t>(options_.autoCloneAt * kTickRate))
@@ -490,7 +540,7 @@ void App::tick(float dt) {
         const int weapon = st.weapons.weapon();
         shotDirections(matchCombat_.weapons[static_cast<size_t>(weapon)], cmd.yaw, cmd.pitch,
                        shotSeed(me, st.weapons.shots), shotDirs_);
-        const Camera cam = local_.camera(1.0f, config_->getFloat("render.fov", 90.0f));
+        const Camera cam = local_.camera(1.0f, settings_.fov);
         const Vec3 eye{cam.pos.x, cam.pos.y, cam.pos.z};
         hud_.onLocalShot(weapon, guns_.firstPersonMuzzle(cam, hud_.gunPose(st.weapons)), eye, shotDirs_, matchWorld_);
     }
@@ -512,6 +562,7 @@ void App::tick(float dt) {
         local_.reconcile(snap, dt);
         matchPhase_ = snap.phase;
         phaseEndTick_ = snap.phaseEndTick;
+        applyRoundState(snap);
         if (host_->takeLocalResult(result_)) {
             showResults_ = true;
             pauseOpen_ = false;
@@ -545,6 +596,7 @@ void App::tick(float dt) {
             local_.reconcile(snap, dt);
             matchPhase_ = snap.phase;
             phaseEndTick_ = snap.phaseEndTick;
+            applyRoundState(snap);
             hud_.setStatus(snap.health, snap.spawnProtected, snap.respawnTicks, snap.self.alive);
             const double now = net::nowSeconds();
             // Host clock estimate: follow the fastest-arriving snapshots, drift slowly otherwise.
@@ -976,7 +1028,7 @@ float App::serverNowTick(float alpha) const {
 }
 
 void App::render(float alpha, float timeSeconds) {
-    const float fov = config_->getFloat("render.fov", 90.0f);
+    const float fov = settings_.fov;
     if (screen_ == Screen::Match) {
         updateKillerReplay();
         Camera cam = local_.camera(alpha, fov);
@@ -1062,6 +1114,10 @@ void App::render(float alpha, float timeSeconds) {
         else renderMenuBackdrop(timeSeconds, cam);
     }
 
+    if (styleDirty_) {
+        applyStyle();
+        styleDirty_ = false;
+    }
     ImGui_ImplDX11_NewFrame();
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
@@ -1073,13 +1129,14 @@ void App::render(float alpha, float timeSeconds) {
 
 void App::drawUI() {
     switch (screen_) {
-    case Screen::MainMenu: drawMainMenu(); break;
+    case Screen::MainMenu: settingsOpen_ ? drawSettings() : drawMainMenu(); break;
     case Screen::Join: drawJoin(); break;
     case Screen::Connecting: drawConnecting(); break;
-    case Screen::Lobby: drawLobby(); break;
+    case Screen::Lobby: settingsOpen_ ? drawSettings() : drawLobby(); break;
     case Screen::Match:
         drawHud();
         if (showResults_) drawResults();
+        else if (settingsOpen_) drawSettings();
         else if (pauseOpen_ && !howTo_.isOpen()) drawPauseMenu();
         break;
     }
@@ -1093,7 +1150,7 @@ void App::drawUI() {
 
 void App::drawMainMenu() {
     const float s = uiScale_;
-    if (beginPanel("##main", 460 * s, 530 * s)) {
+    if (beginPanel("##main", 460 * s, 600 * s)) {
         heading(titleFont_, "AFTERTRACE");
         ImGui::TextColored(kMuted, "Invisible opponents. Delayed echoes.");
         ImGui::Spacing();
@@ -1111,6 +1168,7 @@ void App::drawMainMenu() {
             browser_.start(static_cast<uint16_t>(config_->getInt("net.discovery_port", net::kDefaultDiscoveryPort)));
             screen_ = Screen::Join;
         }
+        if (bigButton("Settings", w)) settingsOpen_ = true;
         if (bigButton("How to play", w)) howTo_.open();
         if (bigButton("Quit", w)) quit_ = true;
         ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetTextLineHeightWithSpacing() - 16 * s);
@@ -1327,7 +1385,7 @@ void App::drawLobby() {
                     return label;
                 };
                 ImGui::AlignTextToFramePadding();
-                ImGui::TextColored(kMuted, "Match length");
+                ImGui::TextColored(kMuted, matchRounds_ > 1 && matchMinutes_ > 0 ? "Round length" : "Match length");
                 ImGui::SameLine();
                 ImGui::SetNextItemWidth(200 * s);
                 if (ImGui::BeginCombo("##length", name(matchMinutes_))) {
@@ -1339,7 +1397,25 @@ void App::drawLobby() {
                     ImGui::EndCombo();
                 }
                 ImGui::SameLine();
-                ImGui::TextColored(kMuted, "most points wins; a tie goes to sudden death");
+                ImGui::TextColored(kMuted, "  Rounds");
+                ImGui::SameLine();
+                ImGui::SetNextItemWidth(170 * s);
+                ImGui::BeginDisabled(matchMinutes_ == 0);
+                static const int kRounds[] = {1, 3, 5};
+                auto roundsName = [](int r) { return r == 1 ? "1 (one match)" : r == 3 ? "Best of 3" : "Best of 5"; };
+                if (ImGui::BeginCombo("##rounds", roundsName(matchMinutes_ == 0 ? 1 : matchRounds_))) {
+                    for (int r : kRounds)
+                        if (ImGui::Selectable(roundsName(r), r == matchRounds_)) {
+                            matchRounds_ = r;
+                            saveUserSettings();
+                        }
+                    ImGui::EndCombo();
+                }
+                ImGui::EndDisabled();
+                ImGui::TextColored(kMuted, matchRounds_ > 1 && matchMinutes_ > 0
+                                               ? "Each round lasts the match length; most points takes the round, most rounds "
+                                                 "takes the match. Ties go to sudden death."
+                                               : "Most points wins; a tie goes to sudden death.");
             }
             ImGui::Checkbox("Debug: show players' live positions (testing only)", &debugShowPlayers_);
 
@@ -1351,7 +1427,9 @@ void App::drawLobby() {
             ImGui::SameLine();
             if (bigButton("End session", 180 * s)) leaveSession();
             ImGui::SameLine();
-            if (bigButton("How to play", 160 * s)) howTo_.open();
+            if (bigButton("How to play", 140 * s)) howTo_.open();
+            ImGui::SameLine();
+            if (bigButton("Settings", 120 * s)) settingsOpen_ = true;
             if (!ready) {
                 ImGui::SameLine();
                 ImGui::TextColored(kMuted, "Waiting for everyone to be ready");
@@ -1365,7 +1443,9 @@ void App::drawLobby() {
             ImGui::SameLine();
             if (bigButton("Leave", 180 * s)) leaveSession();
             ImGui::SameLine();
-            if (bigButton("How to play", 160 * s)) howTo_.open();
+            if (bigButton("How to play", 140 * s)) howTo_.open();
+            ImGui::SameLine();
+            if (bigButton("Settings", 120 * s)) settingsOpen_ = true;
             ImGui::SameLine();
             ImGui::TextColored(kMuted, "The host starts the match");
         }
@@ -1383,7 +1463,7 @@ void App::drawHud() {
     ho.reduceFlashes = reduceFlashes_;
     ho.uiScale = s;
     hud_.draw(dl, vp->Pos.x, vp->Pos.y, vp->Size.x, vp->Size.y, local_.state(), local_.yaw(),
-              [this](uint8_t id) { return playerName(id); }, input_->down(VK_TAB) && !showResults_, ho);
+              [this](uint8_t id) { return playerName(id); }, input_->down(settings_.key(Action::Scoreboard)) && !showResults_ && !settingsOpen_, ho);
     drawMatchClock(dl, c, vp->Pos.y, s);
     if (showResults_) return;
     if (!hud_.alive()) return;
@@ -1392,7 +1472,9 @@ void App::drawHud() {
     if (const char* tip = matchTips_ && !pauseOpen_ ? matchTip(matchSeconds()) : nullptr) {
         const float fs = ImGui::GetFontSize() * 1.1f;
         const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, tip);
-        const ImVec2 p(c.x - ts.x * 0.5f, vp->Pos.y + 70 * s);
+        // below the clock (sudden death and multi-round matches put more text there)
+        const bool busyTop = matchPhase_ == net::MatchPhase::SuddenDeath || matchRules_.rounds > 1;
+        const ImVec2 p(c.x - ts.x * 0.5f, vp->Pos.y + (busyTop ? 125 : 70) * s);
         dl->AddRectFilled(ImVec2(p.x - 16 * s, p.y - 8 * s), ImVec2(p.x + ts.x + 16 * s, p.y + ts.y + 8 * s),
                           IM_COL32(4, 10, 24, 190), 8 * s);
         dl->AddRect(ImVec2(p.x - 16 * s, p.y - 8 * s), ImVec2(p.x + ts.x + 16 * s, p.y + ts.y + 8 * s),
@@ -1433,8 +1515,20 @@ void App::drawHud() {
     }
 }
 
+void App::applyRoundState(const net::Snapshot& snap) {
+    if (snap.round != round_) {
+        local_.faceSpawn(snap.spawnYaw);  // everyone starts the new round back at a spawn
+        corpses_.clear();
+    }
+    round_ = snap.round;
+    roundWinner_ = snap.roundWinner;
+    hud_.setRounds(matchRules_.rounds, round_);
+}
+
 bool App::inputFrozen() const {
-    if (matchPhase_ == net::MatchPhase::Countdown || matchPhase_ == net::MatchPhase::Over || showResults_) return true;
+    if (matchPhase_ == net::MatchPhase::Countdown || matchPhase_ == net::MatchPhase::Over ||
+        matchPhase_ == net::MatchPhase::RoundOver || showResults_)
+        return true;
     // Until the first snapshot says otherwise, sit out the countdown locally too (never shorter than the host's).
     return matchRules_.countdown > 0 && matchTicks_ < static_cast<uint32_t>(matchRules_.countdown * kTickRate);
 }
@@ -1455,7 +1549,33 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
         const int n = std::max(1, static_cast<int>(std::ceil(left)));
         std::snprintf(buf, sizeof(buf), "%d", n);
         centred(fs * 5.0f, c.y - 160 * s, IM_COL32(120, 220, 255, 255), buf);
-        centred(fs * 1.3f, c.y - 60 * s, IM_COL32(230, 240, 255, 230), "Get ready - the match starts in");
+        if (matchRules_.rounds > 1) {
+            std::snprintf(buf, sizeof(buf), "Get ready - round %u of %u starts in", round_, matchRules_.rounds);
+            centred(fs * 1.3f, c.y - 60 * s, IM_COL32(230, 240, 255, 230), buf);
+        } else {
+            centred(fs * 1.3f, c.y - 60 * s, IM_COL32(230, 240, 255, 230), "Get ready - the match starts in");
+        }
+        break;
+    }
+    case net::MatchPhase::RoundOver: {
+        const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+        if (roundWinner_ == 255) std::snprintf(buf, sizeof(buf), "ROUND %u: DRAW", round_);
+        else if (roundWinner_ == me) std::snprintf(buf, sizeof(buf), "YOU WIN ROUND %u", round_);
+        else std::snprintf(buf, sizeof(buf), "%s WINS ROUND %u", playerName(roundWinner_).c_str(), round_);
+        centred(fs * 2.6f, c.y - 170 * s, roundWinner_ == me ? IM_COL32(120, 255, 160, 255) : IM_COL32(255, 220, 120, 255), buf);
+        // round wins so far, best first
+        std::vector<net::ScoreLine> lines = host_ ? host_->scores() : client_->scores();
+        std::stable_sort(lines.begin(), lines.end(),
+                         [](const net::ScoreLine& a, const net::ScoreLine& b) { return a.roundWins > b.roundWins; });
+        std::string standing;
+        for (size_t i = 0; i < lines.size() && i < 4; ++i) {
+            if (i) standing += "    ";
+            standing += (lines[i].id == me ? std::string("You") : playerName(lines[i].id)) + " " +
+                        std::to_string(lines[i].roundWins);
+        }
+        centred(fs * 1.2f, c.y - 100 * s, IM_COL32(230, 240, 255, 230), ("Round wins:  " + standing).c_str());
+        std::snprintf(buf, sizeof(buf), "Next round in %d", std::max(1, static_cast<int>(std::ceil(left))));
+        centred(fs * 1.1f, c.y - 60 * s, IM_COL32(150, 200, 230, 220), buf);
         break;
     }
     case net::MatchPhase::Playing: {
@@ -1471,6 +1591,10 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
         dl->AddRectFilled(ImVec2(c.x - ts.x * 0.5f - 14 * s, top + 10 * s), ImVec2(c.x + ts.x * 0.5f + 14 * s, top + 16 * s + ts.y),
                           IM_COL32(4, 10, 24, 170), 6 * s);
         centred(fs * 1.6f, top + 13 * s, col, buf);
+        if (matchRules_.rounds > 1) {
+            std::snprintf(buf, sizeof(buf), "ROUND %u / %u", round_, matchRules_.rounds);
+            centred(fs * 0.9f, top + 20 * s + ts.y, IM_COL32(150, 200, 230, 220), buf);
+        }
         break;
     }
     case net::MatchPhase::SuddenDeath: {
@@ -1478,6 +1602,10 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
         std::snprintf(buf, sizeof(buf), "SUDDEN DEATH  %d:%02d", secs / 60, secs % 60);
         centred(fs * 1.6f, top + 13 * s, IM_COL32(255, 90, 80, 255), buf);
         centred(fs, top + 13 * s + fs * 1.8f, IM_COL32(255, 210, 200, 230), "Scores are tied - the next point wins");
+        if (matchRules_.rounds > 1) {
+            std::snprintf(buf, sizeof(buf), "ROUND %u / %u", round_, matchRules_.rounds);
+            centred(fs * 0.9f, top + 13 * s + fs * 3.0f, IM_COL32(150, 200, 230, 220), buf);
+        }
         break;
     }
     case net::MatchPhase::Over:
@@ -1503,17 +1631,27 @@ void App::drawResults() {
             std::string name = std::to_string(result_.winner);
             for (size_t i = 0; i < result_.scores.size(); ++i)
                 if (result_.scores[i].id == result_.winner && i < result_.names.size()) name = result_.names[i];
-            sub = (won ? std::string("You win") : name + " wins") + (result_.suddenDeath ? " in sudden death!" : "!");
+            if (result_.rounds > 1) {
+                int wins = 0;
+                for (const net::ScoreLine& l : result_.scores)
+                    if (l.id == result_.winner) wins = l.roundWins;
+                sub = (won ? std::string("You win") : name + " wins") + " the match, " + std::to_string(wins) + " round" +
+                      (wins == 1 ? "" : "s") + " to " + std::to_string(result_.rounds - wins) + "!";
+            } else {
+                sub = (won ? std::string("You win") : name + " wins") + (result_.suddenDeath ? " in sudden death!" : "!");
+            }
         }
         ImGui::SetCursorPosX((ImGui::GetWindowWidth() - ImGui::CalcTextSize(sub.c_str()).x) * 0.5f);
         ImGui::TextUnformatted(sub.c_str());
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
-        if (ImGui::BeginTable("##final", 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
+        const bool multi = result_.rounds > 1;
+        if (ImGui::BeginTable("##final", multi ? 6 : 5, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingStretchProp)) {
             ImGui::TableSetupColumn("#", ImGuiTableColumnFlags_WidthFixed, 30 * s);
             ImGui::TableSetupColumn("Player", ImGuiTableColumnFlags_WidthStretch);
-            ImGui::TableSetupColumn("Score", ImGuiTableColumnFlags_WidthFixed, 80 * s);
+            if (multi) ImGui::TableSetupColumn("Rounds", ImGuiTableColumnFlags_WidthFixed, 80 * s);
+            ImGui::TableSetupColumn(multi ? "Last round" : "Score", ImGuiTableColumnFlags_WidthFixed, 100 * s);
             ImGui::TableSetupColumn("Kills", ImGuiTableColumnFlags_WidthFixed, 70 * s);
             ImGui::TableSetupColumn("Deaths", ImGuiTableColumnFlags_WidthFixed, 70 * s);
             ImGui::TableHeadersRow();
@@ -1527,6 +1665,10 @@ void App::drawResults() {
                 ImGui::TableNextColumn();
                 ImGui::TextColored(ImVec4(pc.x, pc.y, pc.z, 1.0f), "%s%s", i < result_.names.size() ? result_.names[i].c_str() : "?",
                                    mine ? "  (you)" : "");
+                if (multi) {
+                    ImGui::TableNextColumn();
+                    ImGui::TextColored(mine ? kAccent : ImVec4(1, 1, 1, 1), "%u", l.roundWins);
+                }
                 ImGui::TableNextColumn();
                 ImGui::TextColored(mine ? kAccent : ImVec4(1, 1, 1, 1), "%d", l.score);
                 ImGui::TableNextColumn();
@@ -1553,9 +1695,131 @@ void App::drawResults() {
     ImGui::End();
 }
 
+void App::drawSettings() {
+    const float s = uiScale_;
+    if (beginPanel("##settings", 760 * s, 640 * s)) {
+        heading(titleFont_, "Settings");
+        bool changed = false;
+        if (ImGui::BeginTabBar("##settingsTabs")) {
+            const int forcedTab = settingsTab_;
+            if (ImGui::BeginTabItem("Mouse & view", nullptr, settingsTab_ == 0 ? ImGuiTabItemFlags_SetSelected : 0)) {
+                ImGui::Spacing();
+                ImGui::SetNextItemWidth(360 * s);
+                changed |= ImGui::SliderFloat("Mouse sensitivity", &settings_.sensitivity, 0.1f, 5.0f, "%.2f x");
+                changed |= ImGui::Checkbox("Invert mouse Y (pull back to look up)", &settings_.invertY);
+                ImGui::SetNextItemWidth(360 * s);
+                changed |= ImGui::SliderFloat("Field of view", &settings_.fov, 70.0f, 120.0f, "%.0f degrees");
+                ImGui::TextColored(kMuted, "Field of view is horizontal. 90 is the default.");
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Display", nullptr, settingsTab_ == 1 ? ImGuiTabItemFlags_SetSelected : 0)) {
+                ImGui::Spacing();
+                if (ImGui::Checkbox("Fullscreen (borderless)", &settings_.fullscreen)) {
+                    applyDisplay();
+                    changed = true;
+                }
+                static const int kSizes[][2] = {{1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+                char label[32];
+                std::snprintf(label, sizeof(label), "%d x %d", settings_.windowW, settings_.windowH);
+                ImGui::BeginDisabled(settings_.fullscreen);
+                ImGui::SetNextItemWidth(220 * s);
+                if (ImGui::BeginCombo("Window size", label)) {
+                    for (const auto& sz : kSizes) {
+                        std::snprintf(label, sizeof(label), "%d x %d", sz[0], sz[1]);
+                        if (ImGui::Selectable(label, sz[0] == settings_.windowW && sz[1] == settings_.windowH)) {
+                            settings_.windowW = sz[0];
+                            settings_.windowH = sz[1];
+                            applyDisplay();
+                            changed = true;
+                        }
+                    }
+                    ImGui::EndCombo();
+                }
+                ImGui::EndDisabled();
+                ImGui::TextColored(kMuted, "Fullscreen uses your desktop resolution. You can also drag the window's edges.");
+                if (ImGui::Checkbox("VSync (no tearing; off = lower input delay)", &settings_.vsync)) {
+                    renderer_->setVsync(settings_.vsync);
+                    changed = true;
+                }
+                ImGui::SetNextItemWidth(360 * s);
+                int pct = static_cast<int>(std::lround(settings_.uiScale * 100.0f));
+                if (ImGui::SliderInt("Menu and HUD size", &pct, 75, 150, "%d%%")) {
+                    settings_.uiScale = static_cast<float>(pct) / 100.0f;
+                    changed = true;
+                }
+                if (ImGui::IsItemDeactivatedAfterEdit()) styleDirty_ = true;  // rebuild once the slider is let go
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Audio", nullptr, settingsTab_ == 2 ? ImGuiTabItemFlags_SetSelected : 0)) {
+                ImGui::Spacing();
+                ImGui::SetNextItemWidth(360 * s);
+                float master = settings_.masterVolume * 100.0f, fx = settings_.effectsVolume * 100.0f;
+                if (ImGui::SliderFloat("Master volume", &master, 0.0f, 100.0f, "%.0f%%")) {
+                    settings_.masterVolume = master / 100.0f;
+                    changed = true;
+                }
+                ImGui::SetNextItemWidth(360 * s);
+                if (ImGui::SliderFloat("Effects volume", &fx, 0.0f, 100.0f, "%.0f%%")) {
+                    settings_.effectsVolume = fx / 100.0f;
+                    changed = true;
+                }
+                ImGui::TextColored(kWarn, "The game has no sound yet: it arrives in M9. These volumes are saved for it.");
+                ImGui::EndTabItem();
+            }
+            if (ImGui::BeginTabItem("Keys", nullptr, settingsTab_ == 3 ? ImGuiTabItemFlags_SetSelected : 0)) {
+                ImGui::Spacing();
+                ImGui::TextColored(kMuted, "Click a key, then press the new key or mouse button (Esc cancels).");
+                ImGui::TextColored(kMuted, "A key already in use swaps places. Esc, F3, F5 and F12 are reserved.");
+                if (ImGui::BeginTable("##keys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY, ImVec2(0, 340 * s))) {
+                    ImGui::TableSetupColumn("Action", ImGuiTableColumnFlags_WidthStretch);
+                    ImGui::TableSetupColumn("Key", ImGuiTableColumnFlags_WidthFixed, 220 * s);
+                    for (int i = 0; i < kActionCount; ++i) {
+                        ImGui::TableNextRow();
+                        ImGui::TableNextColumn();
+                        ImGui::AlignTextToFramePadding();
+                        ImGui::TextUnformatted(actionName(static_cast<Action>(i)));
+                        ImGui::TableNextColumn();
+                        ImGui::PushID(i);
+                        const bool waiting = rebinding_ == i;
+                        const std::string text = waiting ? std::string("Press a key...") : keyName(settings_.keys[static_cast<size_t>(i)]);
+                        if (waiting) ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.55f, 0.35f, 0.05f, 1.0f));
+                        if (ImGui::Button(text.c_str(), ImVec2(200 * s, 0))) rebinding_ = waiting ? -1 : i;
+                        if (waiting) ImGui::PopStyleColor();
+                        ImGui::PopID();
+                    }
+                    ImGui::EndTable();
+                }
+                ImGui::TextColored(kMuted, "The mouse wheel always swaps weapons too.");
+                if (ImGui::Button("Reset keys to defaults")) {
+                    settings_.keys = GameSettings::defaultKeys();
+                    rebinding_ = -1;
+                    changed = true;
+                }
+                ImGui::EndTabItem();
+            }
+            ImGui::EndTabBar();
+            if (forcedTab >= 0) settingsTab_ = -1;
+        }
+        if (changed) {
+            local_.setKeys({settings_.key(Action::Forward), settings_.key(Action::Back), settings_.key(Action::Left),
+                            settings_.key(Action::Right), settings_.key(Action::Fire)});
+            saveUserSettings();
+        }
+        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+        if (bigButton("Done", 180 * s)) {
+            settingsOpen_ = false;
+            rebinding_ = -1;
+            saveUserSettings();
+        }
+        ImGui::SameLine();
+        ImGui::TextColored(kMuted, "Saved automatically in user.cfg next to the game.");
+    }
+    ImGui::End();
+}
+
 void App::drawPauseMenu() {
     const float s = uiScale_;
-    if (beginPanel("##pause", 380 * s, host_ ? 460 * s : 400 * s)) {
+    if (beginPanel("##pause", 380 * s, host_ ? 530 * s : 470 * s)) {
         heading(titleFont_, "Paused");
         ImGui::TextColored(kMuted, "The match keeps running.");
         if (ImGui::Checkbox("Reduce flashes", &reduceFlashes_)) {
@@ -1564,6 +1828,7 @@ void App::drawPauseMenu() {
         }
         if (ImGui::Checkbox("Tips at match start", &matchTips_)) saveUserSettings();
         const float w = ImGui::GetContentRegionAvail().x;
+        if (bigButton("Settings", w)) settingsOpen_ = true;
         if (bigButton("How to play", w)) howTo_.open();
         if (bigButton("Resume", w)) {
             pauseOpen_ = false;

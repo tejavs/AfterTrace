@@ -5,20 +5,22 @@ You only see **echoes**: hologram afterimages of where other players were about 
 shooting, getting hit). Read `README.md` for the technical design and `docs/ROADMAP.md` for milestones.
 
 ## Current state (2026-12-19)
-- **Version:** 0.1.0-m7.6. Milestones M0–M7 done, plus extras m7.1 (guide, countdown/timer/sudden death/
+- **Version:** 0.1.0-m8. Milestones M0–M8 done (M8: optional rounds, live standing + scoreboard, Settings menu
+  with mouse/view/display/audio/key bindings in `src/game/Settings.*`), plus extras m7.1 (guide, countdown/timer/sudden death/
   results/rematch), m7.2 (Station Core and Neon Rooftops maps), m7.3 (Snare Grenade pick-ups),
   m7.4 (own echoes hidden; stronger hit feedback with damage numbers, HEADSHOT, ELIMINATED),
   m7.5 (an eliminated player's real body stays `combat.corpse_seconds` = 3 s, then dissolves),
   m7.6 (bots: Practice vs bots from the main menu, or bots in a LAN lobby; `src/net/Bot.*`, `bot.*` tuning).
-- **Build:** `dist\AFTERTRACE-0.1.0-m7.6-win64.zip` is the only build kept.
-- **Tests:** `ctest --test-dir build -C Release`: sim 91/91, net 146/146, asset 35/35.
-- **Next:** M8 (match flow/UI: scores, rounds, settings; assists stay in code, 0 points and hidden, for a later team mode), then M9 (audio, polish, test report,
-  handoff ZIP). **Wait for the user to say "Start M8"**; until then, act on their playtest feedback.
+- **Build:** `dist\AFTERTRACE-0.1.0-m8-win64.zip` is the only build kept.
+- **Tests:** `ctest --test-dir build -C Release`: sim 91/91, net 155/155, asset 35/35.
+- **Next:** M9 (audio, polish, test report, handoff ZIP). Assists stay in code, 0 points and hidden, for a later
+  team mode. **Wait for the user to say "Start M9"**; until then, act on their playtest feedback.
 - **Never tested:** real play on two separate PCs; how the grenade slow (45%, 8 s) and the rooftop bridge
   width feel; a revealed player up close; the new hit effects and fallen bodies with real kills
   (only with `--test-hits`, which also drops a body 4 m ahead at the fake kill).
   Bots were only tested headless (net tests) and in one short practice match: their difficulty levels
-  have not been played by a person yet.
+  have not been played by a person yet. M8 settings (fullscreen switch, rebinding, UI scale) were only checked in
+  screenshots, not clicked through by a person.
 
 ## Rules the user set
 - No game engine. Stack: C++20, CMake + VS2022 (v143), Win32 + raw input, Direct3D 11, ENet, Dear ImGui,
@@ -51,6 +53,7 @@ Launch from `build/Release` (`AFTERTRACE.exe`). Logs go to `build/Release/aftert
 - Host: `--name Hosty --host --autostart N --map <file>.map --screenshot <png> --shot-at-match <s>`.
 - Client: `--name X --join 127.0.0.1 --ready`.
 - Practice: `--practice --bots N --bot-skill 0|1|2 --autostart N+1` (also `--host --bots N`).
+- Rounds: `--rounds 3 --match-seconds 12`. Settings screen: `--settings <tab 0-3> --frames 60`.
 - Give the host the later shot time: it ends the session when it exits. With 2 players the spawn order
   is fixed; with 3 it varies.
 - Test switches: `--walk`, `--fire`, `--look-yaw/--look-pitch <deg>`, `--scan-at/--clone-at/--grenade-at <s>`,

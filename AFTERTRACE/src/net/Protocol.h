@@ -66,8 +66,11 @@ struct MatchRules {
     float countdown = 0;    // seconds frozen before the match starts (0 = none)
     float duration = 0;     // seconds of play (0 = no time limit)
     float suddenDeath = 0;  // extra seconds if the top score is tied; the next score wins
+    uint8_t rounds = 1;     // 1 = a single timed match; 3 or 5 = most round wins takes the match
+    float roundBreak = 5;   // seconds between rounds (results of the round on screen, everyone frozen)
 };
-enum class MatchPhase : uint8_t { Countdown, Playing, SuddenDeath, Over };
+// RoundOver: a round of a multi-round match has ended; the next one starts with a countdown.
+enum class MatchPhase : uint8_t { Countdown, Playing, SuddenDeath, Over, RoundOver };
 
 // What a Pulse Scan found. Shown at once, through walls, for scanDuration.
 struct ScanResult {
@@ -158,6 +161,8 @@ struct Snapshot {
     std::vector<PlayerSnapshot> others;  // only when the debug "show live players" option is on
     MatchPhase phase = MatchPhase::Playing;
     uint32_t phaseEndTick = 0;  // server tick when this phase ends (0 = open-ended)
+    uint8_t round = 1;          // current round (1-based)
+    uint8_t roundWinner = 255;  // winner of the round that just ended (255 = draw / none yet)
     // Snare Grenades (everyone sees all of these)
     uint32_t pickups = 0;                 // bit i: the map's pick-up i is there to take
     std::vector<GrenadeShot> grenades;    // in flight (id, owner, pos)
@@ -188,13 +193,15 @@ struct KillInfo {
 struct ScoreLine {
     uint8_t id = 0;
     uint16_t kills = 0, deaths = 0, assists = 0;
-    int16_t score = 0;
+    int16_t score = 0;      // points in the current round (the whole match when there is one round)
+    uint8_t roundWins = 0;  // rounds won (multi-round matches)
 };
 
 struct MatchResult {
     uint16_t matchId = 0;
     uint8_t winner = 255;     // 255 = draw
     bool suddenDeath = false; // decided in sudden death
+    uint8_t rounds = 1;       // rounds in the match (above 1: the winner has the most round wins)
     std::vector<ScoreLine> scores;  // best first
     std::vector<std::string> names; // same order as scores
 };

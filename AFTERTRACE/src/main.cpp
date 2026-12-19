@@ -88,6 +88,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             else if (a == L"--name" && hasNext) options.name = narrow(argv[++i]);
             else if (a == L"--host") options.host = true;
             else if (a == L"--practice") options.practice = true;
+            else if (a == L"--rounds" && hasNext) options.rounds = _wtoi(argv[++i]);
+            else if (a == L"--settings" && hasNext) options.settingsTab = _wtoi(argv[++i]);
             else if (a == L"--bots" && hasNext) options.bots = _wtoi(argv[++i]);
             else if (a == L"--bot-skill" && hasNext) options.botSkill = _wtoi(argv[++i]);
             else if (a == L"--join" && hasNext) options.join = narrow(argv[++i]);
@@ -161,7 +163,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
         if (input.pressed(VK_F5) && !app.inMatch()) {
             config.reload();
-            renderer.setVsync(config.getBool("render.vsync", true));
             logf("Reloaded tuning values (movement changes apply from the next match)");
         }
         if (window.consumeResized()) renderer.resize(window.width(), window.height());

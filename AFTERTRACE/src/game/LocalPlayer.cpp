@@ -27,9 +27,9 @@ void LocalPlayer::reset(const net::MatchStart& start, const CollisionWorld* worl
     viewOffset_ = prevViewOffset_ = 0;
 }
 
-void LocalPlayer::look(const Input& input, float sensitivity) {
-    yaw_ = std::remainder(yaw_ + input.mouseDX() * sensitivity, 2.0f * kPi);
-    pitch_ = std::clamp(pitch_ - input.mouseDY() * sensitivity, -89.0f * kPi / 180.0f, 89.0f * kPi / 180.0f);
+void LocalPlayer::look(const Input& input, float sensX, float sensY) {
+    yaw_ = std::remainder(yaw_ + input.mouseDX() * sensX, 2.0f * kPi);
+    pitch_ = std::clamp(pitch_ - input.mouseDY() * sensY, -89.0f * kPi / 180.0f, 89.0f * kPi / 180.0f);
 }
 
 void LocalPlayer::queueJump() {
@@ -46,11 +46,11 @@ net::InputCmd LocalPlayer::step(const Input& input, bool active, float dt) {
     cmd.yaw = yaw_;
     cmd.pitch = pitch_;
     if (active) {
-        cmd.forward = static_cast<int8_t>((input.down('W') ? 1 : 0) - (input.down('S') ? 1 : 0));
-        cmd.right = static_cast<int8_t>((input.down('D') ? 1 : 0) - (input.down('A') ? 1 : 0));
+        cmd.forward = static_cast<int8_t>((input.down(keys_.forward) ? 1 : 0) - (input.down(keys_.back) ? 1 : 0));
+        cmd.right = static_cast<int8_t>((input.down(keys_.right) ? 1 : 0) - (input.down(keys_.left) ? 1 : 0));
         if (jumpQueued_) cmd.buttons |= net::kButtonJump;
-        if (fireBlocked_ && !input.down(VK_LBUTTON)) fireBlocked_ = false;
-        if (input.down(VK_LBUTTON) && !fireBlocked_) cmd.buttons |= net::kButtonFire;
+        if (fireBlocked_ && !input.down(keys_.fire)) fireBlocked_ = false;
+        if (input.down(keys_.fire) && !fireBlocked_) cmd.buttons |= net::kButtonFire;
     }
     if (active) cmd.buttons |= abilityQueued_;  // one command only; the host checks the cooldown
     abilityQueued_ = 0;

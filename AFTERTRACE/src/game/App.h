@@ -5,6 +5,7 @@
 #include "game/EchoView.h"
 #include "game/LocalPlayer.h"
 #include "game/MapScene.h"
+#include "game/Settings.h"
 #include "game/WeaponModels.h"
 #include "net/Discovery.h"
 #include "net/GameClient.h"
@@ -49,6 +50,8 @@ struct LaunchOptions {
     int howToPage = -1;        // testing: open the How to play guide at this page
     float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
     bool practice = false;     // start a practice session (single player against bots)
+    int rounds = 0;            // host: rounds per match (0 = the lobby choice)
+    int settingsTab = -1;      // testing: open Settings at this tab (0 mouse, 1 display, 2 audio, 3 keys)
     int bots = -1;             // host: number of bots (-1 = the saved choice)
     int botSkill = -1;         // host: 0 Easy, 1 Normal, 2 Hard (-1 = the saved choice)
 };
@@ -201,6 +204,19 @@ private:
     net::MatchResult result_;
     bool showResults_ = false;
     int matchMinutes_ = 6;  // host's lobby choice (0 = no limit); user.cfg match.minutes
+    // Settings menu
+    GameSettings settings_;
+    bool settingsOpen_ = false;
+    int settingsTab_ = -1;   // tab to select once (-1 = leave as is)
+    int rebinding_ = -1;      // action waiting for a key (-1 = none)
+    bool styleDirty_ = false; // UI scale changed: rebuild the style before the next frame
+    float dpiScale_ = 1.0f;
+    void drawSettings();
+    void applyDisplay();
+    void applyStyle();
+    int matchRounds_ = 1;   // host's lobby choice: 1, 3 or 5 rounds; user.cfg match.rounds
+    uint8_t round_ = 1, roundWinner_ = 255;  // from snapshots
+    void applyRoundState(const net::Snapshot& snap);
     int lanBots_ = 0, practiceBots_ = 3;  // bots added in a LAN lobby / a practice session (user.cfg)
     int botSkill_ = 1;                    // 0 Easy, 1 Normal, 2 Hard (user.cfg bots.skill)
     void drawResults();

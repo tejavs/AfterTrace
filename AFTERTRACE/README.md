@@ -153,6 +153,21 @@ the host decides when an ability fires. Values: `tuning.cfg` `ability.*`.
   camera rises and turns towards them. It only uses echoes you already received, so it never shows where the killer
   is now.
 
+## Match flow, rounds and settings (M8)
+- **Rounds** (`MatchRules::rounds`, 1 / 3 / 5, picked in the lobby; needs a time limit). `HostServer::endRound` decides
+  each round by `uniqueLeader` (a tie still goes to sudden death), adds a round win, and either ends the match (someone
+  has a majority, or the last round was played) or enters `MatchPhase::RoundOver` for `match.round_break_seconds`.
+  `startNextRound` resets round points, grenades, snares and pick-ups, respawns everyone and runs the countdown again.
+  Kills and deaths add up over the match. The match winner is `roundsLeader` (unique most round wins, else a draw).
+  Network: `Snapshot::round / roundWinner`, `ScoreLine::roundWins`, `MatchResult::rounds` (version m8).
+- **HUD**: live standing box (place, points, leader) top right, kill feed below it; Tab scoreboard with rank, round
+  points, K, D and round wins; round number under the clock; round result banner during the break.
+- **Settings** (`src/game/Settings.*`, saved in `user.cfg`): mouse sensitivity (multiplier on `input.mouse_sensitivity`),
+  invert Y, FOV, borderless fullscreen / window size (`Window::setDisplayMode`), VSync, UI scale (style rebuilt
+  between frames), master / effects volume (stored for M9), and key bindings for every action (`Action`, swaps on
+  conflict; Esc, F3, F5, F12 reserved; mouse 4/5 supported). `render.width/height/vsync/fov` in tuning.cfg are now
+  only the first-run defaults.
+
 ## Bots and practice (0.1.0-m7.6)
 Bots are host-side players with no network peer (`Player::bot`, `src/net/Bot.*`). Every tick `HostServer::stepBots`
 asks each bot's `BotBrain` for an `InputCmd`, which then goes through exactly the same simulation, hit checks and
@@ -176,8 +191,9 @@ skinning (`src/render/RendererModels.cpp`, `kMesh` in `Shaders.h`). `src/game/Ch
 slowly replaying it while they fade. Tests: `AftertraceAssetTests.exe`.
 
 ## Controls
-Click to capture the mouse, Esc for the menu. WASD move, Space jump, left mouse fire, 1 / 2 / Q / wheel switch weapon,
-E Pulse Scan, F Phantom Clone, Tab scores, F3 echo tuning, F5 reload tuning file (outside a match), F12 screenshot.
+Defaults (rebindable in Settings > Keys): WASD move, Space jump, left mouse fire, 1 / 2 / Q switch weapon (the wheel
+always works too), E Pulse Scan, F Phantom Clone, G Snare Grenade, Tab scores. Fixed: click to capture the mouse, Esc
+menu, F3 echo tuning, F5 reload tuning file (outside a match), F12 screenshot.
 
 ## Testing switches
 ```powershell
@@ -185,6 +201,8 @@ AFTERTRACE.exe --host --name Alice --autostart 2 --debug-players
 AFTERTRACE.exe --join 127.0.0.1 --name Bob --ready --walk
 AFTERTRACE.exe --practice --bots 3 --bot-skill 2 --autostart 4   # practice: 3 Hard bots (0 Easy, 1 Normal)
 AFTERTRACE.exe --host --bots 2 ...                  # LAN lobby with 2 bots
+AFTERTRACE.exe ... --rounds 3 --match-seconds 30    # best of 3, 30 s rounds
+AFTERTRACE.exe --settings 3 --screenshot keys.png --frames 60   # open Settings at a tab (0-3)
 AFTERTRACE.exe --screenshot out.png --frames 120     # save one frame and exit
 AFTERTRACE.exe ... --screenshot out.png --shot-at-match 5   # ...or 5 s into the match
 AFTERTRACE.exe ... --look-yaw 90                    # face east at match start (with --walk: walk east)

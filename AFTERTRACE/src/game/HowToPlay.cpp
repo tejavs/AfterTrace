@@ -229,7 +229,9 @@ void pageCombat(float s) {
     ImGui::TextColored(kWarm, "Shooting gives you away: every shot leaves an echo of you aiming, 2 seconds later.");
     para("Scoring: elimination +3. Everyone plays for themselves. "
          "An eliminated player's real body lies where they fell for 3 seconds, for everyone to see, then dissolves. "
-         "You respawn after 3 seconds. Hold Tab for the scoreboard.");
+         "You respawn after 3 seconds. Hold Tab for the scoreboard; the top right shows your place and the leader.");
+    para("Rounds: the host can pick Best of 3 or Best of 5. Most points takes a round, most rounds takes the match. "
+         "Points start from zero every round.");
 }
 
 void pageAbilities(float s) {
@@ -299,6 +301,7 @@ void pageControls(float s) {
         }
         ImGui::EndTable();
     }
+    ImGui::TextColored(kMuted, "These are the default keys: change them, the mouse and the display in Settings.");
     ImGui::Spacing();
     ImGui::Separator();
     ImGui::Spacing();

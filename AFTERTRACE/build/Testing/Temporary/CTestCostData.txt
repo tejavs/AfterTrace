@@ -1,4 +1,4 @@
-simulation 13 0.00577775
-network 12 1.43026
-assets 13 0.0512804
+simulation 14 0.00172878
+network 13 1.22904
+assets 14 0.044567
 ---

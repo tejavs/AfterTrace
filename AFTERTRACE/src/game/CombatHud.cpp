@@ -383,7 +383,7 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
 
     // Kill feed, top right.
     {
-        float yy = y + 14.0f * s;
+        float yy = y + 14.0f * s + (scores_.empty() ? 0.0f : font * 2.6f + 26.0f * s);  // below the standing box
         for (const FeedLine& f : feed_) {
             const float a = std::clamp((kFeedSeconds - f.age) / 0.6f, 0.0f, 1.0f);
             const net::KillInfo& k = f.kill;
@@ -431,29 +431,77 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
         shadowText(dl, font, ImVec2(c.x - textSize(font, buf).x * 0.5f, c.y + 90 * s), IM_COL32(200, 210, 225, 230), buf);
     }
 
+    // Live standing (top right): your place and points, and who leads.
+    if (!scores_.empty()) {
+        std::vector<net::ScoreLine> order = scores_;
+        std::stable_sort(order.begin(), order.end(), [](const net::ScoreLine& a, const net::ScoreLine& b) {
+            return a.score != b.score ? a.score > b.score : a.kills > b.kills;
+        });
+        int place = 0, mine = 0;
+        for (size_t i = 0; i < order.size(); ++i)
+            if (order[i].id == localId_) {
+                place = static_cast<int>(i) + 1;
+                mine = order[i].score;
+            }
+        const net::ScoreLine& top = order.front();
+        char line1[64], line2[96];
+        std::snprintf(line1, sizeof(line1), "#%d of %zu   %d pts", place, order.size(), mine);
+        if (top.id == localId_) {
+            const int lead = order.size() > 1 ? top.score - order[1].score : 0;
+            if (lead > 0) std::snprintf(line2, sizeof(line2), "You lead by %d", lead);
+            else std::snprintf(line2, sizeof(line2), "Tied for the lead");
+        } else {
+            std::snprintf(line2, sizeof(line2), "Leader: %s  %d", name(top.id).c_str(), top.score);
+        }
+        const float pd = 14.0f * s;
+        const float w1 = std::max(textSize(font * 1.15f, line1).x, textSize(font, line2).x);
+        const ImVec2 p0(x + w - w1 - pd * 3, y + pd);
+        dl->AddRectFilled(p0, ImVec2(x + w - pd, p0.y + font * 2.6f + pd), IM_COL32(4, 10, 24, 170), 6 * s);
+        dl->AddText(ImGui::GetFont(), font * 1.15f, ImVec2(p0.x + pd, p0.y + pd * 0.5f),
+                    place == 1 ? IM_COL32(255, 230, 140, 255) : IM_COL32(235, 245, 255, 240), line1);
+        dl->AddText(ImVec2(p0.x + pd, p0.y + pd * 0.5f + font * 1.35f), IM_COL32(150, 200, 230, 230), line2);
+    }
+
     // Scoreboard (hold Tab).
     if (showScores && !scores_.empty()) {
+        const bool multi = rounds_ > 1;
         std::vector<net::ScoreLine> lines = scores_;
-        std::sort(lines.begin(), lines.end(), [](const net::ScoreLine& a, const net::ScoreLine& b) {
+        std::stable_sort(lines.begin(), lines.end(), [multi](const net::ScoreLine& a, const net::ScoreLine& b) {
+            if (multi && a.roundWins != b.roundWins) return a.roundWins > b.roundWins;
             return a.score != b.score ? a.score > b.score : a.kills > b.kills;
         });
         const float rowH = font * 1.5f;
-        const float bw = 560.0f * s, bh = rowH * (static_cast<float>(lines.size()) + 2.0f);
+        const float bw = 600.0f * s, bh = rowH * (static_cast<float>(lines.size()) + 3.0f);
         const ImVec2 p0(c.x - bw * 0.5f, c.y - bh * 0.5f);
-        dl->AddRectFilled(p0, ImVec2(p0.x + bw, p0.y + bh), IM_COL32(6, 10, 22, 220), 8.0f * s);
-        const float cols[4] = {20, 300, 400, 480};  // assists are tracked but not shown in free-for-all
-        const char* heads[4] = {"PLAYER", "SCORE", "K", "D"};
-        for (int i = 0; i < 4; ++i)
-            dl->AddText(ImVec2(p0.x + cols[i] * s, p0.y + rowH * 0.5f), IM_COL32(120, 220, 255, 230), heads[i]);
-        float yy = p0.y + rowH * 1.5f;
+        dl->AddRectFilled(p0, ImVec2(p0.x + bw, p0.y + bh), IM_COL32(6, 10, 22, 225), 8.0f * s);
+        dl->AddRect(p0, ImVec2(p0.x + bw, p0.y + bh), IM_COL32(60, 200, 255, 120), 8.0f * s, 1.5f * s);
+        char title[64];
+        if (multi) std::snprintf(title, sizeof(title), "SCOREBOARD   -   ROUND %u OF %u", round_, rounds_);
+        else std::snprintf(title, sizeof(title), "SCOREBOARD");
+        dl->AddText(ImVec2(p0.x + 20 * s, p0.y + rowH * 0.4f), IM_COL32(235, 245, 255, 255), title);
+        // assists are tracked but not shown in free-for-all
+        const float cols[6] = {20, 60, 330, 430, 490, 540};
+        const char* heads[6] = {"#", "PLAYER", multi ? "ROUND PTS" : "SCORE", "K", "D", multi ? "ROUNDS" : ""};
+        const float headY = p0.y + rowH * 1.4f;
+        for (int i = 0; i < 6; ++i)
+            dl->AddText(ImVec2(p0.x + cols[i] * s, headY), IM_COL32(120, 220, 255, 230), heads[i]);
+        float yy = headY + rowH;
+        int rank = 0;
         for (const net::ScoreLine& l : lines) {
+            ++rank;
             const DirectX::XMFLOAT3 pc = playerColor(l.id);
-            const ImU32 col = l.id == localId_ ? IM_COL32(255, 230, 140, 255) : rgba(pc.x, pc.y, pc.z, 1.0f);
-            dl->AddText(ImVec2(p0.x + cols[0] * s, yy), col, name(l.id).c_str());
-            const int vals[3] = {l.score, l.kills, l.deaths};
-            for (int i = 0; i < 3; ++i) {
+            const bool me = l.id == localId_;
+            if (me)
+                dl->AddRectFilled(ImVec2(p0.x + 8 * s, yy - 2 * s), ImVec2(p0.x + bw - 8 * s, yy + rowH - 6 * s),
+                                  IM_COL32(60, 120, 160, 70), 4 * s);
+            const ImU32 col = me ? IM_COL32(255, 230, 140, 255) : rgba(pc.x, pc.y, pc.z, 1.0f);
+            std::snprintf(buf, sizeof(buf), "%d", rank);
+            dl->AddText(ImVec2(p0.x + cols[0] * s, yy), IM_COL32(170, 190, 210, 230), buf);
+            dl->AddText(ImVec2(p0.x + cols[1] * s, yy), col, name(l.id).c_str());
+            const int vals[4] = {l.score, l.kills, l.deaths, l.roundWins};
+            for (int i = 0; i < (multi ? 4 : 3); ++i) {
                 std::snprintf(buf, sizeof(buf), "%d", vals[i]);
-                dl->AddText(ImVec2(p0.x + cols[i + 1] * s, yy), IM_COL32(235, 245, 255, 240), buf);
+                dl->AddText(ImVec2(p0.x + cols[i + 2] * s, yy), IM_COL32(235, 245, 255, 240), buf);
             }
             yy += rowH;
         }

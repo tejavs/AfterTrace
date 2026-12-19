@@ -12,7 +12,11 @@ class LocalPlayer {
 public:
     void reset(const net::MatchStart& start, const CollisionWorld* world);
 
-    void look(const Input& input, float sensitivity);
+    void look(const Input& input, float sensX, float sensY);  // sensY < 0: inverted
+    struct MoveKeys {  // key bindings for the held keys (the rest are handled by App)
+        int forward = 'W', back = 'S', left = 'A', right = 'D', fire = VK_LBUTTON;
+    };
+    void setKeys(const MoveKeys& k) { keys_ = k; }
     void queueJump();
     void selectSlot(int slot) { slot_ = static_cast<uint8_t>(slot & 1); }
     void toggleSlot() { slot_ ^= 1; }
@@ -32,6 +36,10 @@ public:
     float yaw() const { return yaw_; }
     float pitch() const { return pitch_; }
     void setPitch(float radians) { pitch_ = radians; }
+    void faceSpawn(float yaw) {  // a new round put us back at a spawn point
+        yaw_ = yaw;
+        pitch_ = 0;
+    }
 
     // Builds this tick's command (empty if `active` is false), predicts it locally and returns it
     // so it can be sent to the host.
@@ -43,6 +51,7 @@ public:
     uint32_t corrections() const { return predictor_.corrections(); }
 
 private:
+    MoveKeys keys_;
     net::Predictor predictor_;
     MoveParams params_;
     uint32_t nextSeq_ = 1;  // keeps counting across matches
