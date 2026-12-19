@@ -1,42 +1,42 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="E:\AFTERTRACE\src\asset\Animation.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Animation.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\asset\Model.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Model.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\asset\Obj.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Obj.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\asset\Retarget.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Retarget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="E:\AFTERTRACE\src\asset\Animation.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Animation.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\asset\Model.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Model.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\asset\Obj.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Obj.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\asset\Retarget.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Retarget.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="E:\AFTERTRACE\CMakeLists.txt" />
+    <CustomBuild Include="E:\Repos\PcGames\AFTERTRACE\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
-      <UniqueIdentifier>{E30B044F-24EC-3FB3-9660-362A137EE315}</UniqueIdentifier>
+      <UniqueIdentifier>{43010898-13D4-3CF8-A058-13171313D773}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
-      <UniqueIdentifier>{B143200A-E7C2-3284-BE79-3456DB670C8D}</UniqueIdentifier>
+      <UniqueIdentifier>{ABCFDC16-62AD-3335-A8A1-5B8CFA06AF6E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

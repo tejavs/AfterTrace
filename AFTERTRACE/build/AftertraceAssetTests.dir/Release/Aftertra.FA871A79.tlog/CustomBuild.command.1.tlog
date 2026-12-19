@@ -1,0 +1,10 @@
+^E:\REPOS\PCGAMES\AFTERTRACE\CMAKELISTS.TXT
+setlocal
+"C:\Program Files\CMake\bin\cmake.exe" -SE:/Repos/PcGames/AFTERTRACE -BE:/Repos/PcGames/AFTERTRACE/build --check-stamp-file E:/Repos/PcGames/AFTERTRACE/build/CMakeFiles/generate.stamp
+if %errorlevel% neq 0 goto :cmEnd
+:cmEnd
+endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
+:cmErrorLevel
+exit /b %1
+:cmDone
+if %errorlevel% neq 0 goto :VCEnd

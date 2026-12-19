@@ -1,57 +1,63 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="E:\AFTERTRACE\src\net\Discovery.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\Bot.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\net\GameClient.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\Discovery.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\net\HostServer.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\GameClient.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\net\NetSystem.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\HostServer.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\net\Prediction.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\NetSystem.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\net\Protocol.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\Prediction.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\net\Protocol.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="E:\AFTERTRACE\src\net\ByteStream.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\Bot.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\Discovery.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\ByteStream.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\GameClient.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\Discovery.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\HostServer.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\GameClient.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\NetSystem.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\HostServer.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\Prediction.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\NetSystem.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\net\Protocol.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\Prediction.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\net\Protocol.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="E:\AFTERTRACE\CMakeLists.txt" />
+    <CustomBuild Include="E:\Repos\PcGames\AFTERTRACE\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
-      <UniqueIdentifier>{E30B044F-24EC-3FB3-9660-362A137EE315}</UniqueIdentifier>
+      <UniqueIdentifier>{43010898-13D4-3CF8-A058-13171313D773}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
-      <UniqueIdentifier>{B143200A-E7C2-3284-BE79-3456DB670C8D}</UniqueIdentifier>
+      <UniqueIdentifier>{ABCFDC16-62AD-3335-A8A1-5B8CFA06AF6E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

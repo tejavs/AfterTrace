@@ -1,81 +1,81 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
-    <ClCompile Include="E:\AFTERTRACE\src\core\Config.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Config.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\core\Json.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Json.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\core\Log.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Log.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\core\Paths.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Paths.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Collision.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Collision.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Combat.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Combat.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Echo.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Echo.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Grenade.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Grenade.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Map.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Map.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="E:\AFTERTRACE\src\sim\Movement.cpp">
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Movement.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="E:\AFTERTRACE\src\core\Config.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Config.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\core\Json.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Json.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\core\Log.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Log.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\core\Math.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Math.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\core\Paths.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Paths.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Collision.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Collision.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Combat.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Combat.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Echo.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Echo.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Grenade.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Grenade.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Map.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Map.h">
       <Filter>Header Files</Filter>
     </ClInclude>
-    <ClInclude Include="E:\AFTERTRACE\src\sim\Movement.h">
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Movement.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>
   <ItemGroup>
-    <CustomBuild Include="E:\AFTERTRACE\CMakeLists.txt" />
+    <CustomBuild Include="E:\Repos\PcGames\AFTERTRACE\CMakeLists.txt" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="Header Files">
-      <UniqueIdentifier>{E30B044F-24EC-3FB3-9660-362A137EE315}</UniqueIdentifier>
+      <UniqueIdentifier>{43010898-13D4-3CF8-A058-13171313D773}</UniqueIdentifier>
     </Filter>
     <Filter Include="Source Files">
-      <UniqueIdentifier>{B143200A-E7C2-3284-BE79-3456DB670C8D}</UniqueIdentifier>
+      <UniqueIdentifier>{ABCFDC16-62AD-3335-A8A1-5B8CFA06AF6E}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
 </Project>

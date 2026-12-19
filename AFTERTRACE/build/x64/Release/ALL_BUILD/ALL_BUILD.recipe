@@ -2,22 +2,22 @@
 <Project>
   <ProjectOutputs>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\x64\Release\ZERO_CHECK</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\x64\Release\ZERO_CHECK</FullPath>
     </ProjectOutput>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\Release\AFTERTRACE.exe</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\Release\AFTERTRACE.exe</FullPath>
     </ProjectOutput>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\Release\AftertraceAssetTests.exe</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\Release\AftertraceAssetTests.exe</FullPath>
     </ProjectOutput>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\Release\AftertraceNetTests.exe</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\Release\AftertraceNetTests.exe</FullPath>
     </ProjectOutput>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\Release\AftertraceTests.exe</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\Release\AftertraceTests.exe</FullPath>
     </ProjectOutput>
     <ProjectOutput>
-      <FullPath>E:\AFTERTRACE\build\x64\Release\ALL_BUILD</FullPath>
+      <FullPath>E:\Repos\PcGames\AFTERTRACE\build\x64\Release\ALL_BUILD</FullPath>
     </ProjectOutput>
   </ProjectOutputs>
   <ContentFiles />

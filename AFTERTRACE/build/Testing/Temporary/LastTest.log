@@ -1,10 +1,10 @@
-Start testing: Dec 18 17:36 India Standard Time
+Start testing: Dec 19 13:19 India Standard Time
 ----------------------------------------------------------
 1/3 Testing: simulation
 1/3 Test: simulation
-Command: "E:/AFTERTRACE/build/Release/AftertraceTests.exe"
-Directory: E:/AFTERTRACE/build
-"simulation" start time: Dec 18 17:36 India Standard Time
+Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceTests.exe"
+Directory: E:/Repos/PcGames/AFTERTRACE/build
+"simulation" start time: Dec 19 13:19 India Standard Time
 Output:
 ----------------------------------------------------------
 Arena: 27 solids, walk 7.0 m/s, jump 7.50 m/s, gravity 20.0
@@ -123,18 +123,18 @@ Weapons
 
 91/91 checks passed
 <end of output>
-Test time =   0.01 sec
+Test time =   0.08 sec
 ----------------------------------------------------------
 Test Passed.
-"simulation" end time: Dec 18 17:36 India Standard Time
+"simulation" end time: Dec 19 13:19 India Standard Time
 "simulation" time elapsed: 00:00:00
 ----------------------------------------------------------
 
 2/3 Testing: network
 2/3 Test: network
-Command: "E:/AFTERTRACE/build/Release/AftertraceNetTests.exe"
-Directory: E:/AFTERTRACE/build
-"network" start time: Dec 18 17:36 India Standard Time
+Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceNetTests.exe"
+Directory: E:/Repos/PcGames/AFTERTRACE/build
+"network" start time: Dec 19 13:19 India Standard Time
 Output:
 ----------------------------------------------------------
 Host starts
@@ -216,7 +216,7 @@ Combat over the network
   [PASS] kill: host, Bob, Rail Shooter
   [PASS] Alice gets the assist
   [PASS] the kill says where Bob fell, body facing the killer
-  [PASS] scores: elimination +3, assist +1, a death
+  [PASS] scores: elimination, assist counted (worth score.assist), a death
   [PASS] Bob's own prediction knows he is down
   [PASS] a dead player cannot move
   [PASS] Bob respawns after 3 s with full health
@@ -294,21 +294,40 @@ Host ends the session
   [PASS] clients told the host left
 Joining an address with no host
   [PASS] times out with a clear 'could not reach host'
+Bots
+  [PASS] LAN host for the bot tests
+  [PASS] bots are capped by the free slots
+  [PASS] bots show in the lobby as ready bots
+  [PASS] bots carry two different weapons
+  [PASS] Carol connect call
+  [PASS] a joining player takes a bot's place
+  [PASS] practice session starts
+  [PASS] practice is hidden from the LAN
+  [PASS] four bots, ready to play
+  [PASS] practice match starts on Ruins Courtyard
+  bots: least walked 610 m, 374 shots, 15 kills, 0 falls
+  [PASS] every bot walks around the map
+  [PASS] bots shoot at what the echoes show
+  [PASS] bots score eliminations
+  [PASS] practice match starts on Neon Rooftops
+  rooftops: 0 falls, least walked 338 m
+  [PASS] bots rarely fall off the rooftops
+  [PASS] ...and still get around up there
 
-130/130 checks passed
+146/146 checks passed
 <end of output>
-Test time =  16.50 sec
+Test time =  17.16 sec
 ----------------------------------------------------------
 Test Passed.
-"network" end time: Dec 18 17:36 India Standard Time
-"network" time elapsed: 00:00:16
+"network" end time: Dec 19 13:20 India Standard Time
+"network" time elapsed: 00:00:17
 ----------------------------------------------------------
 
 3/3 Testing: assets
 3/3 Test: assets
-Command: "E:/AFTERTRACE/build/Release/AftertraceAssetTests.exe"
-Directory: E:/AFTERTRACE/build
-"assets" start time: Dec 18 17:36 India Standard Time
+Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceAssetTests.exe"
+Directory: E:/Repos/PcGames/AFTERTRACE/build
+"assets" start time: Dec 19 13:20 India Standard Time
 Output:
 ----------------------------------------------------------
 JSON reader
@@ -359,11 +378,11 @@ Weapon models (Sci-Fi Modular Guns)
 
 35/35 checks passed
 <end of output>
-Test time =   0.41 sec
+Test time =   0.67 sec
 ----------------------------------------------------------
 Test Passed.
-"assets" end time: Dec 18 17:36 India Standard Time
+"assets" end time: Dec 19 13:20 India Standard Time
 "assets" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Dec 18 17:36 India Standard Time
+End testing: Dec 19 13:20 India Standard Time

@@ -1,6 +1,7 @@
-E:\AFTERTRACE\src\net\Discovery.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\Discovery.obj
-E:\AFTERTRACE\src\net\GameClient.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\GameClient.obj
-E:\AFTERTRACE\src\net\HostServer.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\HostServer.obj
-E:\AFTERTRACE\src\net\NetSystem.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\NetSystem.obj
-E:\AFTERTRACE\src\net\Prediction.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\Prediction.obj
-E:\AFTERTRACE\src\net\Protocol.cpp;E:\AFTERTRACE\build\AftertraceNet.dir\Release\Protocol.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\Bot.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\Bot.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\Discovery.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\Discovery.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\GameClient.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\GameClient.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\HostServer.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\HostServer.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\NetSystem.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\NetSystem.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\Prediction.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\Prediction.obj
+E:\Repos\PcGames\AFTERTRACE\src\net\Protocol.cpp;E:\Repos\PcGames\AFTERTRACE\build\AftertraceNet.dir\Release\Protocol.obj

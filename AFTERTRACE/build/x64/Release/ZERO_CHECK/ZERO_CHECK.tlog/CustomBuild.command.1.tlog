@@ -1,6 +1,6 @@
-^E:\AFTERTRACE\BUILD\CMAKEFILES\3C886272F8E02AB9B5E8AA97C4D2E580\GENERATE.STAMP.RULE
+^E:\REPOS\PCGAMES\AFTERTRACE\BUILD\CMAKEFILES\5BB7109B14196DD397314E76B30763E9\GENERATE.STAMP.RULE
 setlocal
-"C:\Program Files\CMake\bin\cmake.exe" -SE:/AFTERTRACE -BE:/AFTERTRACE/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file E:/AFTERTRACE/build/Aftertrace.sln
+"C:\Program Files\CMake\bin\cmake.exe" -SE:/Repos/PcGames/AFTERTRACE -BE:/Repos/PcGames/AFTERTRACE/build --check-stamp-list CMakeFiles/generate.stamp.list --vs-solution-file E:/Repos/PcGames/AFTERTRACE/build/Aftertrace.sln
 if %errorlevel% neq 0 goto :cmEnd
 :cmEnd
 endlocal & call :cmErrorLevel %errorlevel% & goto :cmDone
