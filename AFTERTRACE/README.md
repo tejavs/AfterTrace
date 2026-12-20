@@ -162,6 +162,10 @@ the host decides when an ability fires. Values: `tuning.cfg` `ability.*`.
   Network: `Snapshot::round / roundWinner`, `ScoreLine::roundWins`, `MatchResult::rounds` (version m8).
 - **HUD**: live standing box (place, points, leader) top right, kill feed below it; Tab scoreboard with rank, round
   points, K, D and round wins; round number under the clock; round result banner during the break.
+- **Lobby map preview** (`App::updateLobbyMap`, `chooseLobbyView`, `lobbyCamera`): the lobby backdrop is the selected
+  map. Clients find it by the display name in `LobbyInfo` (no format change). The camera stands on the spawn point with
+  the widest view and floor for your character and the others. "View map" (`mapView_`) hides the panel and circles the
+  map; hosts can browse maps there. The first look at a kit map bakes its scene (about 1.5 s for Station Core).
 - **Settings** (`src/game/Settings.*`, saved in `user.cfg`): mouse sensitivity (multiplier on `input.mouse_sensitivity`),
   invert Y, FOV, borderless fullscreen / window size (`Window::setDisplayMode`), VSync, UI scale (style rebuilt
   between frames), master / effects volume (stored for M9), and key bindings for every action (`Action`, swaps on
@@ -202,6 +206,7 @@ AFTERTRACE.exe --join 127.0.0.1 --name Bob --ready --walk
 AFTERTRACE.exe --practice --bots 3 --bot-skill 2 --autostart 4   # practice: 3 Hard bots (0 Easy, 1 Normal)
 AFTERTRACE.exe --host --bots 2 ...                  # LAN lobby with 2 bots
 AFTERTRACE.exe ... --rounds 3 --match-seconds 30    # best of 3, 30 s rounds
+AFTERTRACE.exe --practice --map station_core.map --map-view      # the lobby in "View map"
 AFTERTRACE.exe --settings 3 --screenshot keys.png --frames 60   # open Settings at a tab (0-3)
 AFTERTRACE.exe --screenshot out.png --frames 120     # save one frame and exit
 AFTERTRACE.exe ... --screenshot out.png --shot-at-match 5   # ...or 5 s into the match

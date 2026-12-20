@@ -51,6 +51,7 @@ struct LaunchOptions {
     float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
     bool practice = false;     // start a practice session (single player against bots)
     int rounds = 0;            // host: rounds per match (0 = the lobby choice)
+    bool mapView = false;      // testing: open the lobby in "View map"
     int settingsTab = -1;      // testing: open Settings at this tab (0 mouse, 1 display, 2 audio, 3 keys)
     int bots = -1;             // host: number of bots (-1 = the saved choice)
     int botSkill = -1;         // host: 0 Easy, 1 Normal, 2 Hard (-1 = the saved choice)
@@ -244,6 +245,23 @@ private:
     // Host: maps that can be picked in the lobby (file, display name).
     std::vector<std::pair<std::string, std::string>> mapChoices_;
     int mapChoice_ = 0;
+    void listMapChoices();
+    // Lobby backdrop: the map the host picked, seen from a spot where your character has room to stand.
+    void updateLobbyMap();
+    void chooseLobbyView();
+    float lobbyFloor(float x, float z, float nearY) const;  // floor height there, or nearY if there is none
+    Camera lobbyCamera(float timeSeconds) const;
+    void drawMapView();
+    MapData lobbyMap_;
+    CollisionWorld lobbyWorld_;
+    int lobbyScene_ = -1;
+    std::string lobbyMapName_;    // what lobbyMap_ was loaded for ("" = nothing yet)
+    bool lobbyMapKnown_ = false;  // false: the host's map is not on this PC
+    Vec3 lobbyCamFeet_;
+    float lobbyCamYaw_ = 0;
+    Vec3 overviewCentre_;
+    float overviewRadius_ = 20;
+    bool mapView_ = false;        // the panel is hidden and the camera circles the map
 
     char nameBuf_[32] = {};
     char addressBuf_[64] = {};

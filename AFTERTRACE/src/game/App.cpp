@@ -52,6 +52,19 @@ bool beginPanel(const char* id, float width, float height) {
                             ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
 }
 
+// The lobby panel sits at the left so the map and your character stay visible beside it.
+constexpr float kLobbyPanelWidth = 800.0f, kLobbyPanelMargin = 24.0f;
+
+bool beginLobbyPanel(float s) {
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + kLobbyPanelMargin * s, vp->WorkPos.y + vp->WorkSize.y * 0.5f),
+                            ImGuiCond_Always, ImVec2(0.0f, 0.5f));
+    ImGui::SetNextWindowSize(ImVec2(kLobbyPanelWidth * s, 760 * s), ImGuiCond_Always);
+    return ImGui::Begin("##lobby", nullptr,
+                        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+                            ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings);
+}
+
 bool bigButton(const char* label, float width) {
     return ImGui::Button(label, ImVec2(width, ImGui::GetFrameHeight() * 1.5f));
 }
@@ -239,6 +252,21 @@ void App::applyBots() {
     host_->setBots(count, skill, net::BotParams::fromConfig(*config_, skill), kOutfitCount);
 }
 
+// Every assets\maps\*.map that loads: what a host can pick, and how a client finds the host's map by name.
+void App::listMapChoices() {
+    mapChoices_.clear();
+    mapChoice_ = 0;
+    lobbyMapName_.clear();
+    mapView_ = options_.mapView;
+    const std::string wanted = options_.map.empty() ? config_->getString("map.default", "ruins_courtyard.map") : options_.map;
+    for (const std::string& file : listMaps(baseDir_ + L"assets\\maps\\")) {
+        MapData m;
+        if (!loadMap(mapPath(file), m)) continue;
+        if (file == wanted) mapChoice_ = static_cast<int>(mapChoices_.size());
+        mapChoices_.push_back({file, m.name.empty() ? file : m.name});
+    }
+}
+
 void App::hostGame(bool practice) {
     saveUserSettings();
     leaveSession();
@@ -259,16 +287,7 @@ void App::hostGame(bool practice) {
         return;
     }
     localAddresses_ = net::localIPv4Addresses();
-    // Maps the host can pick: every assets\maps\*.map that loads.
-    mapChoices_.clear();
-    mapChoice_ = 0;
-    const std::string wanted = options_.map.empty() ? config_->getString("map.default", "ruins_courtyard.map") : options_.map;
-    for (const std::string& file : listMaps(baseDir_ + L"assets\\maps\\")) {
-        MapData m;
-        if (!loadMap(mapPath(file), m)) continue;
-        if (file == wanted) mapChoice_ = static_cast<int>(mapChoices_.size());
-        mapChoices_.push_back({file, m.name.empty() ? file : m.name});
-    }
+    listMapChoices();
     if (!mapChoices_.empty()) host_->setLobbyMapName(mapChoices_[static_cast<size_t>(mapChoice_)].second);
     if (options_.bots >= 0) (practice ? practiceBots_ : lanBots_) = std::clamp(options_.bots, practice ? 1 : 0, net::kMaxPlayers - 1);
     if (options_.botSkill >= 0) botSkill_ = std::clamp(options_.botSkill, 0, 2);
@@ -296,6 +315,7 @@ void App::joinGame(const std::string& addressIn) {
     }
     client_->setOutfit(static_cast<uint8_t>(outfit_));
     client_->setLoadout(loadout_);
+    listMapChoices();
     browser_.stop();
     connectingTo_ = address + ":" + std::to_string(port);
     clientReady_ = false;
@@ -322,6 +342,7 @@ void App::beginMatch(const net::MatchStart& start) {
         if (client_) client_->fail(net::DisconnectReason::MapMismatch);
         return;
     }
+    mapView_ = false;
     matchWorld_.build(matchMap_.collisionBoxes());
     matchScene_ = scenes_.use(*renderer_, matchMap_);
     net::MatchStart localStart = start;
@@ -443,6 +464,9 @@ void App::frame() {
         echoPanelOpen_ = !echoPanelOpen_;
         if (echoPanelOpen_ && screen_ == Screen::Match) setCaptured(false);  // free the mouse for the sliders
     }
+
+    if (mapView_ && screen_ == Screen::Lobby && !settingsOpen_ && !howTo_.isOpen() && input_->pressed(VK_ESCAPE))
+        mapView_ = false;
 
     // Settings: a key press while rebinding, Esc closes.
     if (settingsOpen_) {
@@ -838,9 +862,109 @@ void App::renderMenuBackdrop(float timeSeconds, const Camera& cam) {
 
 // Lobby: the outfit you picked stands to the right of the lobby panel, lit, idling; the other players'
 // picks stand behind as holograms.
+float App::lobbyFloor(float x, float z, float nearY) const {
+    float best = -1e9f;
+    for (const AABB& b : lobbyWorld_.solids())
+        if (x >= b.min.x && x <= b.max.x && z >= b.min.z && z <= b.max.z && b.max.y <= nearY + 0.6f)
+            best = std::max(best, b.max.y);
+    return best < nearY - 1.5f ? nearY : best;
+}
+
+void App::updateLobbyMap() {
+    const net::LobbyInfo& info = host_ ? host_->lobby() : client_->lobby();
+    if (info.mapName == lobbyMapName_) return;
+    lobbyMapName_ = info.mapName;
+    std::string file;
+    if (host_ && !mapChoices_.empty()) file = mapChoices_[static_cast<size_t>(mapChoice_)].first;
+    else
+        for (const auto& m : mapChoices_)
+            if (m.second == info.mapName) file = m.first;
+    const double t0 = net::nowSeconds();
+    lobbyMapKnown_ = !file.empty() && loadMap(mapPath(file), lobbyMap_);
+    if (!lobbyMapKnown_) {
+        logf("Lobby: the host's map \"%s\" is not on this PC", info.mapName.c_str());
+        lobbyMap_ = menuMap_;
+    }
+    lobbyWorld_.build(lobbyMap_.collisionBoxes());
+    lobbyScene_ = scenes_.use(*renderer_, lobbyMap_);
+    chooseLobbyView();
+    logf("Lobby: showing %s (%.0f ms)", lobbyMap_.name.c_str(), (net::nowSeconds() - t0) * 1000.0);
+}
+
+// Stands the camera on the spawn point with the widest view where your character has floor and room in front.
+void App::chooseLobbyView() {
+    Vec3 lo{1e9f, 1e9f, 1e9f}, hi{-1e9f, -1e9f, -1e9f};
+    float bestScore = -1e9f;
+    lobbyCamFeet_ = {0, 0, 0};
+    lobbyCamYaw_ = 0;
+    for (const SpawnPoint& sp : lobbyMap_.spawns) {
+        const Vec3 feet{sp.pos.x, sp.pos.y, sp.pos.z};
+        lo = {std::min(lo.x, feet.x), std::min(lo.y, feet.y), std::min(lo.z, feet.z)};
+        hi = {std::max(hi.x, feet.x), std::max(hi.y, feet.y), std::max(hi.z, feet.z)};
+        for (float turn : {0.0f, -0.35f, 0.35f}) {
+            const float yaw = sp.yawDeg * kPi / 180.0f + turn;
+            const Vec3 eye = feet + Vec3{0, 2.1f, 0};
+            float score = 0;
+            // Your character, then the first few others behind.
+            const float spots[][2] = {{4.2f, 2.2f}, {7.2f, 4.9f}, {7.2f, 2.5f}, {8.0f, 6.2f}, {8.0f, 2.0f}};
+            for (int i = 0; i < 5; ++i) {
+                Vec3 p = feet + forwardXZ(yaw) * spots[i][0] + rightXZ(yaw) * spots[i][1];
+                p.y = lobbyFloor(p.x, p.z, feet.y);
+                const bool floor = lobbyWorld_.segmentBlocked(p + Vec3{0, 0.3f, 0}, p - Vec3{0, 0.3f, 0});
+                const AABB body{p + Vec3{-0.4f, 0.1f, -0.4f}, p + Vec3{0.4f, 1.9f, 0.4f}};
+                const bool ok = floor && !lobbyWorld_.overlapsAny(body) &&
+                                !lobbyWorld_.segmentBlocked(eye, p + Vec3{0, 1.6f, 0}) &&
+                                !lobbyWorld_.segmentBlocked(eye, p + Vec3{0, 0.4f, 0});
+                if (!ok) score -= i == 0 ? 1000.0f : 40.0f;
+            }
+            // How far it sees over the part of the screen beside the panel.
+            for (float a : {0.0f, 0.15f, 0.3f, 0.45f, 0.6f, 0.75f}) {
+                float reach = 2.0f;
+                while (reach < 34.0f && !lobbyWorld_.segmentBlocked(eye, eye + forwardXZ(yaw + a) * reach)) reach += 2.0f;
+                score += reach;
+            }
+            if (score > bestScore) {
+                bestScore = score;
+                lobbyCamFeet_ = feet;
+                lobbyCamYaw_ = yaw;
+            }
+        }
+    }
+    if (lobbyMap_.spawns.empty()) lo = hi = {0, 0, 0};
+    overviewCentre_ = (lo + hi) * 0.5f;
+    overviewRadius_ = std::max(12.0f, std::max(hi.x - lo.x, hi.z - lo.z) * 0.5f);
+}
+
+Camera App::lobbyCamera(float timeSeconds) const {
+    Camera cam;
+    cam.fovDeg = settings_.fov;
+    if (mapView_) {  // circle above the map, looking down at its centre
+        const float a = timeSeconds * 0.12f;
+        const float r = overviewRadius_ * 1.35f, h = overviewRadius_ * 1.05f;
+        const Vec3 at = overviewCentre_ + Vec3{std::sin(a) * r, h, std::cos(a) * r};
+        cam.pos = {at.x, at.y, at.z};
+        cam.yaw = a + kPi;
+        cam.pitch = -std::atan2(h, r);
+        return cam;
+    }
+    cam.pos = {lobbyCamFeet_.x, lobbyCamFeet_.y + 2.1f, lobbyCamFeet_.z};
+    cam.yaw = lobbyCamYaw_;
+    cam.pitch = -0.08f;
+    return cam;
+}
+
 void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
-    if (!chars_.loaded()) return;
-    const Vec3 spot{cam.pos.x + 2.75f, 0.0f, cam.pos.z + 4.2f};
+    if (!chars_.loaded() || mapView_) return;
+    // Your character stands in the middle of the view beside the panel, whatever the window size and FOV.
+    const float panelEdge = (kLobbyPanelWidth + kLobbyPanelMargin) * uiScale_ / static_cast<float>(std::max(1, window_->width()));
+    const float across = std::tan(cam.fovDeg * kPi / 360.0f) * std::clamp(panelEdge, 0.0f, 0.8f);
+    const Vec3 fwd = forwardXZ(cam.yaw), right = rightXZ(cam.yaw);
+    auto standAt = [&](float ahead, float side) {
+        Vec3 p = lobbyCamFeet_ + fwd * ahead + right * side;
+        p.y = lobbyFloor(p.x, p.z, lobbyCamFeet_.y);
+        return p;
+    };
+    const Vec3 spot = standAt(4.2f, 4.2f * across);
     ModelStyle lit;
     lit.emissive = 0.08f;
     const int anim = options_.previewAnim > 0 && options_.previewAnim < static_cast<int>(CharAnim::Count)
@@ -852,7 +976,7 @@ void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
         XMStoreFloat4x4(&gun.local, guns_.held(loadout_[0]));
     }
     // Testing: --look-yaw turns the preview character to check it from other sides.
-    const float yaw = options_.lookYawDeg > -999 ? options_.lookYawDeg * kPi / 180.0f : kPi + 0.45f;
+    const float yaw = options_.lookYawDeg > -999 ? options_.lookYawDeg * kPi / 180.0f : cam.yaw + kPi + 0.45f;
     chars_.draw(*renderer_, outfit_, spot, yaw, static_cast<CharAnim>(anim), timeSeconds, lit, CharAnim::Count,
                 0, 0, gun.handle >= 0 ? &gun : nullptr);
 
@@ -865,8 +989,9 @@ void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
         if (p.id == me) continue;
         EchoFigure f;
         const float side = (n % 2 == 0 ? 1.0f : -1.0f) * (1.2f + 0.9f * static_cast<float>(n / 2));
-        f.pos = {spot.x + side, 0.0f, spot.z + 3.0f + 0.8f * static_cast<float>(n / 2)};
-        f.yaw = kPi + 0.2f * side;
+        const float ahead = 7.2f + 0.8f * static_cast<float>(n / 2);
+        f.pos = standAt(ahead, ahead * across + side);
+        f.yaw = cam.yaw + kPi + 0.2f * side;
         f.anim = CharAnim::PistolIdle;
         f.animTime = timeSeconds + static_cast<float>(p.id) * 0.7f;
         f.weapon = p.loadout[0] < kWeaponCount ? p.loadout[0] : -1;
@@ -1103,13 +1228,12 @@ void App::render(float alpha, float timeSeconds) {
         cam.fovDeg = fov;
         const bool lobby = screen_ == Screen::Lobby;
         if (lobby) {
-            cam.pos = {-5.5f, 1.9f, -14.5f};
-            cam.yaw = 0.0f;
-            cam.pitch = -0.06f;
+            updateLobbyMap();
+            cam = lobbyCamera(timeSeconds);
         }
         renderer_->beginFrame(cam, timeSeconds);
-        renderer_->drawBoxes(menuMap_.boxes);
-        MapScene::draw(*renderer_, menuScene_);
+        renderer_->drawBoxes(lobby ? lobbyMap_.boxes : menuMap_.boxes);
+        MapScene::draw(*renderer_, lobby ? lobbyScene_ : menuScene_);
         if (lobby) renderLobbyBackdrop(timeSeconds, cam);
         else renderMenuBackdrop(timeSeconds, cam);
     }
@@ -1132,7 +1256,7 @@ void App::drawUI() {
     case Screen::MainMenu: settingsOpen_ ? drawSettings() : drawMainMenu(); break;
     case Screen::Join: drawJoin(); break;
     case Screen::Connecting: drawConnecting(); break;
-    case Screen::Lobby: settingsOpen_ ? drawSettings() : drawLobby(); break;
+    case Screen::Lobby: settingsOpen_ ? drawSettings() : mapView_ ? drawMapView() : drawLobby(); break;
     case Screen::Match:
         drawHud();
         if (showResults_) drawResults();
@@ -1245,17 +1369,51 @@ void App::drawConnecting() {
     ImGui::End();
 }
 
+// "View map": just the map, with a small bar to browse maps (host) and go back.
+void App::drawMapView() {
+    const float s = uiScale_;
+    ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(ImVec2(vp->WorkPos.x + vp->WorkSize.x * 0.5f, vp->WorkPos.y + vp->WorkSize.y - 24 * s),
+                            ImGuiCond_Always, ImVec2(0.5f, 1.0f));
+    if (ImGui::Begin("##mapview", nullptr,
+                     ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove |
+                         ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoSavedSettings)) {
+        const int count = static_cast<int>(mapChoices_.size());
+        auto pick = [&](int step) {
+            mapChoice_ = (mapChoice_ + step + count) % count;
+            host_->setLobbyMapName(mapChoices_[static_cast<size_t>(mapChoice_)].second);
+        };
+        if (host_ && count > 1) {
+            if (bigButton("<", 50 * s)) pick(-1);
+            ImGui::SameLine();
+        }
+        const std::string name = host_ ? host_->lobby().mapName : client_->lobby().mapName;
+        ImGui::PushStyleColor(ImGuiCol_Text, kAccent);
+        ImGui::PushItemFlag(ImGuiItemFlags_NoNav, true);
+        ImGui::Button((name + "##name").c_str(), ImVec2(240 * s, ImGui::GetFrameHeight() * 1.5f));
+        ImGui::PopItemFlag();
+        ImGui::PopStyleColor();
+        ImGui::SameLine();
+        if (host_ && count > 1) {
+            if (bigButton(">", 50 * s)) pick(1);
+            ImGui::SameLine();
+        }
+        if (bigButton("Back to lobby", 180 * s)) mapView_ = false;
+    }
+    ImGui::End();
+}
+
 void App::drawLobby() {
     const float s = uiScale_;
     const net::LobbyInfo& lobby = host_ ? host_->lobby() : client_->lobby();
-    if (beginPanel("##lobby", 800 * s, 760 * s)) {
+    if (beginLobbyPanel(s)) {
         heading(titleFont_, "Lobby");
         ImGui::Text("%s", lobby.sessionName.c_str());
         if (host_ && !mapChoices_.empty()) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(kMuted, "Map");
             ImGui::SameLine();
-            ImGui::SetNextItemWidth(260 * s);
+            ImGui::SetNextItemWidth(220 * s);
             if (ImGui::BeginCombo("##map", mapChoices_[static_cast<size_t>(mapChoice_)].second.c_str())) {
                 for (size_t i = 0; i < mapChoices_.size(); ++i)
                     if (ImGui::Selectable(mapChoices_[i].second.c_str(), static_cast<int>(i) == mapChoice_)) {
@@ -1265,11 +1423,20 @@ void App::drawLobby() {
                 ImGui::EndCombo();
             }
             ImGui::SameLine();
-            ImGui::TextColored(kMuted, "   Mode: %s    Players: %zu / %u", host_->practice() ? "Practice" : "Echo Hunt",
+            if (ImGui::Button("View map")) mapView_ = true;
+            ImGui::SameLine();
+            ImGui::TextColored(kMuted, "  Mode: %s    Players: %zu / %u", host_->practice() ? "Practice" : "Echo Hunt",
                                lobby.players.size(), lobby.maxPlayers);
         } else {
+            ImGui::AlignTextToFramePadding();
             ImGui::TextColored(kMuted, "Map: %s    Mode: Echo Hunt    Players: %zu / %u", lobby.mapName.c_str(),
                                lobby.players.size(), lobby.maxPlayers);
+            ImGui::SameLine();
+            if (lobbyMapKnown_) {
+                if (ImGui::Button("View map")) mapView_ = true;
+            } else {
+                ImGui::TextColored(kWarn, "(not on this PC)");
+            }
         }
         // Character: arrows cycle through the outfits; the preview stands beside this panel.
         ImGui::AlignTextToFramePadding();
@@ -1422,30 +1589,30 @@ void App::drawLobby() {
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
             const bool ready = host_->allClientsReady();
             ImGui::BeginDisabled(!ready);
-            if (bigButton("Start match", 220 * s)) hostStartMatch();
+            if (bigButton("Start match", 180 * s)) hostStartMatch();
             ImGui::EndDisabled();
             ImGui::SameLine();
-            if (bigButton("End session", 180 * s)) leaveSession();
+            if (bigButton("End session", 150 * s)) leaveSession();
             ImGui::SameLine();
-            if (bigButton("How to play", 140 * s)) howTo_.open();
+            if (bigButton("How to play", 130 * s)) howTo_.open();
             ImGui::SameLine();
-            if (bigButton("Settings", 120 * s)) settingsOpen_ = true;
+            if (bigButton("Settings", 100 * s)) settingsOpen_ = true;
             if (!ready) {
                 ImGui::SameLine();
-                ImGui::TextColored(kMuted, "Waiting for everyone to be ready");
+                ImGui::TextColored(kMuted, "Waiting for players");
             }
         } else {
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
-            if (bigButton(clientReady_ ? "Not ready" : "Ready", 220 * s)) {
+            if (bigButton(clientReady_ ? "Not ready" : "Ready", 160 * s)) {
                 clientReady_ = !clientReady_;
                 client_->setReady(clientReady_);
             }
             ImGui::SameLine();
-            if (bigButton("Leave", 180 * s)) leaveSession();
+            if (bigButton("Leave", 110 * s)) leaveSession();
             ImGui::SameLine();
-            if (bigButton("How to play", 140 * s)) howTo_.open();
+            if (bigButton("How to play", 130 * s)) howTo_.open();
             ImGui::SameLine();
-            if (bigButton("Settings", 120 * s)) settingsOpen_ = true;
+            if (bigButton("Settings", 100 * s)) settingsOpen_ = true;
             ImGui::SameLine();
             ImGui::TextColored(kMuted, "The host starts the match");
         }

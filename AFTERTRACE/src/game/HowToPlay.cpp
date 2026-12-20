@@ -184,6 +184,7 @@ void pageEchoes(float s) {
 }
 
 void pageCombat(float s) {
+    para("The lobby shows the chosen map behind your character; View map circles above all of it.");
     para("You have 100 health and two weapons, picked in the lobby. Switch with 1 / 2 / Q / mouse wheel. "
          "Magazines reload by themselves when empty.");
     ImGui::Spacing();

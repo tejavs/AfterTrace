@@ -1,0 +1,21 @@
+[19:25:11.970] AFTERTRACE 0.1.0-m8 starting
+[19:25:11.971] Config: loaded 113 values
+[19:25:12.309] GPU: NVIDIA GeForce GTX 1660 Ti (feature level B100)
+[19:25:12.617] Config: loaded 36 values
+[19:25:12.620] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[19:25:12.725] Map scene: 606 pieces, 676682 vertices, 383398 triangles, 23 materials
+[19:25:12.807] Character: mannequin loaded, 43 clips
+[19:25:13.339] Character: guns are held by Middle1.R
+[19:25:13.339] Character: 11/11 outfits loaded (611 ms)
+[19:25:13.344] Weapons: 3/3 gun models loaded
+[19:25:13.351] Host: practice session started (single player with bots)
+[19:25:13.356] Map: 'Neon Rooftops' loaded, 0 boxes, 137 pieces, 77 solids, 8 spawns, 5 pickups
+[19:25:13.358] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[19:25:13.359] Map: 'Station Core' loaded, 0 boxes, 332 pieces, 228 solids, 8 spawns, 5 pickups
+[19:25:13.360] Map: 'Test Arena' loaded, 27 boxes, 0 pieces, 0 solids, 8 spawns, 5 pickups
+[19:25:13.360] Host: 3 Normal bots
+[19:25:13.364] Map: 'Test Arena' loaded, 27 boxes, 0 pieces, 0 solids, 8 spawns, 5 pickups
+[19:25:13.364] Lobby: showing Test Arena (1 ms)
+[19:25:14.926] Screenshot saved
+[19:25:15.232] Host: session stopped
+[19:25:15.273] Clean shutdown

@@ -1,0 +1,24 @@
+[19:26:51.255] AFTERTRACE 0.1.0-m8 starting
+[19:26:51.256] Config: loaded 113 values
+[19:26:51.593] GPU: NVIDIA GeForce GTX 1660 Ti (feature level B100)
+[19:26:51.894] Config: loaded 36 values
+[19:26:51.896] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[19:26:52.007] Map scene: 606 pieces, 676682 vertices, 383398 triangles, 23 materials
+[19:26:52.089] Character: mannequin loaded, 43 clips
+[19:26:52.592] Character: guns are held by Middle1.R
+[19:26:52.592] Character: 11/11 outfits loaded (582 ms)
+[19:26:52.597] Weapons: 3/3 gun models loaded
+[19:26:52.604] Host: session started on UDP 47615 (max 8 players)
+[19:26:52.609] Map: 'Neon Rooftops' loaded, 0 boxes, 137 pieces, 77 solids, 8 spawns, 5 pickups
+[19:26:52.611] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[19:26:52.612] Map: 'Station Core' loaded, 0 boxes, 332 pieces, 228 solids, 8 spawns, 5 pickups
+[19:26:52.612] Map: 'Test Arena' loaded, 27 boxes, 0 pieces, 0 solids, 8 spawns, 5 pickups
+[19:26:52.612] Host: 2 Normal bots
+[19:26:52.616] Map: 'Neon Rooftops' loaded, 0 boxes, 137 pieces, 77 solids, 8 spawns, 5 pickups
+[19:26:52.741] Map scene: 137 pieces, 582355 vertices, 543864 triangles, 9 materials
+[19:26:52.746] Lobby: showing Neon Rooftops (130 ms)
+[19:26:55.817] Host: ClientB joined as player 3
+[19:26:59.310] Host: ClientB left
+[19:27:02.941] Screenshot saved
+[19:27:03.245] Host: session stopped
+[19:27:03.286] Clean shutdown

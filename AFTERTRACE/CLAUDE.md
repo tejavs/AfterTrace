@@ -13,7 +13,8 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
   m7.6 (bots: Practice vs bots from the main menu, or bots in a LAN lobby; `src/net/Bot.*`, `bot.*` tuning).
 - **Build:** `dist\AFTERTRACE-0.1.0-m8-win64.zip` is the only build kept.
 - **Tests:** `ctest --test-dir build -C Release`: sim 91/91, net 155/155, asset 35/35.
-- **Next:** M9 (audio, polish, test report, handoff ZIP). Assists stay in code, 0 points and hidden, for a later
+- **Next:** M9 (audio, polish, test report, handoff ZIP). The user deferred two fixes to M9: the ~1.5 s freeze when
+  Station Core first loads, and lobby holograms hovering over gaps on Neon Rooftops (`App::renderLobbyBackdrop`). Assists stay in code, 0 points and hidden, for a later
   team mode. **Wait for the user to say "Start M9"**; until then, act on their playtest feedback.
 - **Never tested:** real play on two separate PCs; how the grenade slow (45%, 8 s) and the rooftop bridge
   width feel; a revealed player up close; the new hit effects and fallen bodies with real kills
@@ -54,6 +55,7 @@ Launch from `build/Release` (`AFTERTRACE.exe`). Logs go to `build/Release/aftert
 - Client: `--name X --join 127.0.0.1 --ready`.
 - Practice: `--practice --bots N --bot-skill 0|1|2 --autostart N+1` (also `--host --bots N`).
 - Rounds: `--rounds 3 --match-seconds 12`. Settings screen: `--settings <tab 0-3> --frames 60`.
+  Lobby map preview: `--practice --map <file>.map [--map-view] --frames 90`.
 - Give the host the later shot time: it ends the session when it exits. With 2 players the spawn order
   is fixed; with 3 it varies.
 - Test switches: `--walk`, `--fire`, `--look-yaw/--look-pitch <deg>`, `--scan-at/--clone-at/--grenade-at <s>`,

@@ -87,7 +87,8 @@ HOST A GAME
   2. The first time, Windows Firewall may ask whether AFTERTRACE may use the network.
      Tick "Private networks" and press Allow. (Without this, friends cannot join.)
   3. The lobby shows your IP address (e.g. 192.168.1.20) for friends who need it.
-     Pick the map at the top of the lobby.
+     Pick the map at the top of the lobby: it shows live behind your character, for everyone
+     in the lobby. "View map" hides the panel and circles above the whole map (Esc goes back).
   4. When everyone shows "Ready", press "Start match".
   In a match: Esc -> "Back to lobby (everyone)" or "End session".
 

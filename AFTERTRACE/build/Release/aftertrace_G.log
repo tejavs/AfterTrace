@@ -1,0 +1,12 @@
+[19:26:54.302] AFTERTRACE 0.1.0-m8 starting
+[19:26:54.302] Config: loaded 113 values
+[19:26:54.685] GPU: NVIDIA GeForce GTX 1660 Ti (feature level B100)
+[19:26:55.041] Config: loaded 36 values
+[19:26:55.043] Map: 'Ruins Courtyard' loaded, 0 boxes, 606 pieces, 335 solids, 8 spawns, 6 pickups
+[19:26:55.213] Map scene: 606 pieces, 676682 vertices, 383398 triangles, 23 materials
+[19:26:55.329] Character: mannequin loaded, 43 clips
+[19:26:55.924] Character: guns are held by Middle1.R
+[19:26:55.924] Character: 11/11 outfits loaded (706 ms)
+[19:26:55.930] Weapons: 3/3 gun models loaded
+[19:26:57.077] Screenshot saved
+[19:26:57.117] Clean shutdown
