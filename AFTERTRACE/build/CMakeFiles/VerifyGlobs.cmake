@@ -41,6 +41,7 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Model.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Obj.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Retarget.cpp"
+  "E:/Repos/PcGames/AFTERTRACE/src/asset/Wav.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")
@@ -70,6 +71,60 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Model.h"
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Obj.h"
   "E:/Repos/PcGames/AFTERTRACE/src/asset/Retarget.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/asset/Wav.h"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  set(NEW_ONLY ${NEW_GLOB})
+  set(OLD_ONLY ${OLD_GLOB})
+  list(REMOVE_ITEM NEW_ONLY ${OLD_GLOB})
+  list(REMOVE_ITEM OLD_ONLY ${NEW_GLOB})
+  if(NEW_ONLY)
+    message("The following files were added:")
+    foreach(VAR_FILE IN LISTS NEW_ONLY)
+      message("  +${VAR_FILE}")
+    endforeach()
+  endif()
+  if(OLD_ONLY)
+    message("The following files were removed:")
+    foreach(VAR_FILE IN LISTS OLD_ONLY)
+      message("  -${VAR_FILE}")
+    endforeach()
+  endif()
+  file(TOUCH_NOCREATE "E:/Repos/PcGames/AFTERTRACE/build/CMakeFiles/cmake.verify_globs")
+endif()
+
+# AT_GAME_SOURCES at CMakeLists.txt:56 (file)
+file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/audio/*.cpp")
+set(OLD_GLOB
+  "E:/Repos/PcGames/AFTERTRACE/src/audio/Audio.cpp"
+  )
+if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
+  message("-- GLOB mismatch!")
+  set(NEW_ONLY ${NEW_GLOB})
+  set(OLD_ONLY ${OLD_GLOB})
+  list(REMOVE_ITEM NEW_ONLY ${OLD_GLOB})
+  list(REMOVE_ITEM OLD_ONLY ${NEW_GLOB})
+  if(NEW_ONLY)
+    message("The following files were added:")
+    foreach(VAR_FILE IN LISTS NEW_ONLY)
+      message("  +${VAR_FILE}")
+    endforeach()
+  endif()
+  if(OLD_ONLY)
+    message("The following files were removed:")
+    foreach(VAR_FILE IN LISTS OLD_ONLY)
+      message("  -${VAR_FILE}")
+    endforeach()
+  endif()
+  file(TOUCH_NOCREATE "E:/Repos/PcGames/AFTERTRACE/build/CMakeFiles/cmake.verify_globs")
+endif()
+
+# AT_GAME_SOURCES at CMakeLists.txt:56 (file)
+file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/audio/*.h")
+set(OLD_GLOB
+  "E:/Repos/PcGames/AFTERTRACE/src/audio/Audio.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/audio/Mix.h"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")

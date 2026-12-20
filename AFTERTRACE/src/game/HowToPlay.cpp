@@ -308,6 +308,7 @@ void pageControls(float s) {
     ImGui::Spacing();
     ImGui::TextColored(kAccent, "Tips");
     para("- Shoot ahead of an echo, along its trail: it is 2 seconds old.\n"
+         "- Listen: an echo you can see makes a muffled sound from where it stands, even behind you.\n"
          "- Move in short bursts and stop behind cover: fewer echoes, and they point the wrong way.\n"
          "- Standing still is quiet, but leaks a ring every 5 seconds.\n"
          "- Firing reveals you. Make shots count, then move.\n"

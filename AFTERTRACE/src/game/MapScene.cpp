@@ -4,6 +4,7 @@
 #include "core/Log.h"
 #include "render/Renderer.h"
 
+#include <chrono>
 #include <unordered_map>
 
 using namespace DirectX;
@@ -118,24 +119,52 @@ bool MapScene::bake(const MapData& map, ModelData& out, std::string& error) {
     return true;
 }
 
+std::wstring MapScene::keyOf(const MapData& map) {
+    return map.kitDir + std::wstring(map.name.begin(), map.name.end()) + L"#" + std::to_wstring(map.pieces.size());
+}
+
+void MapScene::prepare(Renderer& r, const MapData& map) {
+    const std::wstring key = keyOf(map);
+    if (map.pieces.empty() || built_.count(key) || jobs_.count(key)) return;
+    jobs_[key] = std::async(std::launch::async, [&r, map]() -> std::shared_ptr<Renderer::PreparedModel> {
+        SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);  // the menus stay smooth
+        const HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);    // image decoding
+        ModelData scene;
+        std::string error;
+        std::shared_ptr<Renderer::PreparedModel> out;
+        if (bake(map, scene, error)) {
+            out = r.prepareModel(scene);
+            logf("Map scene: %s: %zu pieces, %zu vertices, %zu triangles, %zu materials", map.name.c_str(),
+                 map.pieces.size(), scene.meshes[0].vertices.size(), scene.meshes[0].indices.size() / 3,
+                 scene.materials.size());
+        } else {
+            logf("Map scene: %s", error.c_str());
+        }
+        if (SUCCEEDED(com)) CoUninitialize();
+        return out;
+    });
+}
+
+bool MapScene::ready(Renderer& r, const MapData& map) {
+    prepare(r, map);
+    const auto job = jobs_.find(keyOf(map));
+    return job == jobs_.end() || job->second.wait_for(std::chrono::seconds(0)) == std::future_status::ready;
+}
+
+void MapScene::waitAll() {
+    for (auto& job : jobs_) job.second.wait();
+    jobs_.clear();
+}
+
 int MapScene::use(Renderer& r, const MapData& map) {
     if (map.pieces.empty()) return -1;
-    const std::wstring key = map.kitDir + std::wstring(map.name.begin(), map.name.end()) + L"#" +
-                             std::to_wstring(map.pieces.size());
-    auto it = built_.find(key);
+    const std::wstring key = keyOf(map);
+    const auto it = built_.find(key);
     if (it != built_.end()) return it->second;
-    ModelData scene;
-    std::string error;
-    if (!bake(map, scene, error)) {
-        logf("Map scene: %s", error.c_str());
-        built_[key] = -1;
-        return -1;
-    }
-    const int handle = r.createModel(scene);
-    built_[key] = handle;
-    logf("Map scene: %zu pieces, %zu vertices, %zu triangles, %zu materials", map.pieces.size(),
-         scene.meshes[0].vertices.size(), scene.meshes[0].indices.size() / 3, scene.materials.size());
-    return handle;
+    prepare(r, map);
+    const auto prepared = jobs_[key].get();
+    jobs_.erase(key);
+    return built_[key] = prepared ? r.finishModel(*prepared) : -1;
 }
 
 void MapScene::draw(Renderer& r, int handle) {

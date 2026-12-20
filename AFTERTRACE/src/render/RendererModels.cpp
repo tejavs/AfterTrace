@@ -77,10 +77,10 @@ bool Renderer::createModelPipeline() {
     return objectCB_ && bonesCB_ && sampler_ && whiteTex_;
 }
 
-ComPtr<ID3D11ShaderResourceView> Renderer::createTexture(const ImageData& image) {
-    if (image.bytes.empty()) return nullptr;
+Renderer::DecodedImage Renderer::decodeImage(const ImageData& image) {
+    if (image.bytes.empty()) return {};
     ComPtr<IWICImagingFactory> wic;
-    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return nullptr;
+    if (FAILED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&wic)))) return {};
     ComPtr<IWICStream> stream;
     ComPtr<IWICBitmapDecoder> decoder;
     ComPtr<IWICBitmapFrameDecode> frame;
@@ -91,16 +91,20 @@ ComPtr<ID3D11ShaderResourceView> Renderer::createTexture(const ImageData& image)
         FAILED(decoder->GetFrame(0, &frame)) || FAILED(wic->CreateFormatConverter(&conv)) ||
         FAILED(conv->Initialize(frame.Get(), GUID_WICPixelFormat32bppRGBA, WICBitmapDitherTypeNone, nullptr, 0,
                                 WICBitmapPaletteTypeCustom)))
-        return nullptr;
+        return {};
     UINT w = 0, h = 0;
     conv->GetSize(&w, &h);
-    if (!w || !h || w > 8192 || h > 8192) return nullptr;
+    if (!w || !h || w > 8192 || h > 8192) return {};
     std::vector<uint8_t> pixels(static_cast<size_t>(w) * h * 4);
-    if (FAILED(conv->CopyPixels(nullptr, w * 4, static_cast<UINT>(pixels.size()), pixels.data()))) return nullptr;
+    if (FAILED(conv->CopyPixels(nullptr, w * 4, static_cast<UINT>(pixels.size()), pixels.data()))) return {};
+    return {w, h, std::move(pixels)};
+}
 
+ComPtr<ID3D11ShaderResourceView> Renderer::createTexture(const DecodedImage& image) {
+    if (image.w == 0) return nullptr;
     D3D11_TEXTURE2D_DESC td{};
-    td.Width = w;
-    td.Height = h;
+    td.Width = image.w;
+    td.Height = image.h;
     td.MipLevels = 0;
     td.ArraySize = 1;
     td.Format = DXGI_FORMAT_R8G8B8A8_UNORM_SRGB;
@@ -112,13 +116,24 @@ ComPtr<ID3D11ShaderResourceView> Renderer::createTexture(const ImageData& image)
     ComPtr<ID3D11ShaderResourceView> srv;
     if (FAILED(device_->CreateTexture2D(&td, nullptr, &tex)) || FAILED(device_->CreateShaderResourceView(tex.Get(), nullptr, &srv)))
         return nullptr;
-    ctx_->UpdateSubresource(tex.Get(), 0, nullptr, pixels.data(), w * 4, 0);
+    ctx_->UpdateSubresource(tex.Get(), 0, nullptr, image.pixels.data(), image.w * 4, 0);
     ctx_->GenerateMips(srv.Get());
     return srv;
 }
 
+struct Renderer::PreparedModel {
+    GpuModel gpu;
+    std::vector<DecodedImage> images;
+};
+
 int Renderer::createModel(const ModelData& model) {
-    GpuModel g;
+    const auto prepared = prepareModel(model);
+    return prepared ? finishModel(*prepared) : -1;
+}
+
+std::shared_ptr<Renderer::PreparedModel> Renderer::prepareModel(const ModelData& model) const {
+    auto out = std::make_shared<PreparedModel>();
+    GpuModel& g = out->gpu;
     for (const MeshData& m : model.meshes) {
         GpuMesh gm;
         gm.primitives = m.primitives;
@@ -130,21 +145,27 @@ int Renderer::createModel(const ModelData& model) {
             bd.ByteWidth = static_cast<UINT>(m.vertices.size() * sizeof(MeshVertex));
             D3D11_SUBRESOURCE_DATA vd{m.vertices.data(), 0, 0};
             bd.BindFlags = D3D11_BIND_VERTEX_BUFFER;
-            if (FAILED(device_->CreateBuffer(&bd, &vd, &gm.vb))) return -1;
+            if (FAILED(device_->CreateBuffer(&bd, &vd, &gm.vb))) return nullptr;
             bd.BindFlags = D3D11_BIND_INDEX_BUFFER;
             bd.ByteWidth = static_cast<UINT>(m.indices.size() * sizeof(uint32_t));
             D3D11_SUBRESOURCE_DATA id{m.indices.data(), 0, 0};
-            if (FAILED(device_->CreateBuffer(&bd, &id, &gm.ib))) return -1;
+            if (FAILED(device_->CreateBuffer(&bd, &id, &gm.ib))) return nullptr;
         }
         g.meshes.push_back(std::move(gm));
     }
     g.nodes = model.nodes;
     g.materials = model.materials;
-    for (const ImageData& img : model.images) g.textures.push_back(createTexture(img));
+    for (const ImageData& img : model.images) out->images.push_back(decodeImage(img));
     Pose rest;
     restPose(model, rest);
     globalMatrices(model, rest, g.restGlobals);
-    models_.push_back(std::move(g));
+    return out;
+}
+
+int Renderer::finishModel(PreparedModel& prepared) {
+    for (const DecodedImage& img : prepared.images) prepared.gpu.textures.push_back(createTexture(img));
+    prepared.images.clear();
+    models_.push_back(std::move(prepared.gpu));
     return static_cast<int>(models_.size()) - 1;
 }
 

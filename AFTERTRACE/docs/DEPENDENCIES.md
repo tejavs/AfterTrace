@@ -21,23 +21,17 @@ Only the files needed to build are vendored (ENet `unix.c` and Dear ImGui demo/e
 | Winsock 2 (ws2_32), IP Helper (iphlpapi) | Networking, LAN discovery broadcast, listing local IP addresses |
 | WIC (windowscodecs), COM (ole32) | Saving screenshots as PNG, decoding model textures (PNG/JPEG) |
 | winmm, dwmapi | Timer resolution; used by the Dear ImGui Win32 backend |
+| XAudio2 2.9 (xaudio2_9.dll) | Sound effects |
 | DirectXMath (Windows SDK 10.0.26100, MIT) | Vector/matrix math, header only |
 | MSVC C/C++ runtime (VS 2022 toolset) | Statically linked (/MT): no Visual C++ redistributable needed |
 
-## Planned
-
-| Library | License | Milestone |
-|---|---|---|
-| XAudio2 / X3DAudio (built into Windows 10) | OS component | M7 (3D audio) |
-| stb_vorbis, stb_image | Public domain / MIT | M7 |
-
 Models are read by the game's own glTF 2.0 loader (`src/asset/Model.cpp`) and JSON reader (`src/core/Json.cpp`):
-no model library is used.
+no model library is used. Sounds are WAV, read by `src/asset/Wav.cpp`.
 
 ## Art and audio sources
 
 All art comes from CC0 (public domain) sources: Quaternius, ambientCG, Poly Haven, Kenney. Raw downloads are kept in
-`art_src/` (not shipped); the files the game uses are copied into `assets/`.
+`art_src/` (`characters`, `weapons`, `maps`, `audio`; not shipped); the files the game uses are copied into `assets/`.
 
 | Pack | Author | Source | License | Used | Status |
 |---|---|---|---|---|---|
@@ -47,3 +41,4 @@ All art comes from CC0 (public domain) sources: Quaternius, ambientCG, Poly Have
 | Modular SciFi MegaKit — Standard (free) | Quaternius | https://quaternius.com | CC0 1.0 (`assets/models/station/License.txt`) | 30 OBJ pieces and 7 textures of the Station Core map (`assets/models/station/`) | In use (0.1.0-m7.2) |
 | Cyberpunk Game Kit | Quaternius | https://quaternius.com | CC0 1.0 (`assets/models/rooftops/License.txt`) | 17 OBJ pieces (scaled 1.25) and the sign texture of the Neon Rooftops map (`assets/models/rooftops/`); `Pickup_Tank` as the Snare Grenade (`assets/models/pickups/`) | In use (0.1.0-m7.2) |
 | Modular Sci-Fi Guns (Nov 2021) | Quaternius | https://quaternius.com/packs/scifimodularguns.html | CC0 1.0 (`assets/models/guns/License.txt`) | 3 guns in `assets/models/guns/`: Pistol_1 = Pulse Pistol, Grenade_2 = Scatter Blaster, Sniper_2 = Rail Shooter (first person, in echo holograms' hands, lobby preview) | In use (M6) |
+| Sci-Fi Sounds 1.0, Impact Sounds 1.0, Interface Sounds 1.0, Digital Audio | Kenney | https://kenney.nl/assets | CC0 1.0 (`assets/audio/License.txt`) | 52 WAV files in `assets/audio/`, trimmed, layered and levelled by `tools/audio/make_sounds.py` | In use (M9) |

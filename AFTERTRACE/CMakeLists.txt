@@ -2,7 +2,7 @@ cmake_minimum_required(VERSION 3.24)
 project(Aftertrace VERSION 0.1.0 LANGUAGES C CXX)
 
 # Milestone tag shown in the menu/title so every player can confirm they run the same build.
-set(AT_MILESTONE "m8")
+set(AT_MILESTONE "m9")
 set(AT_VERSION "${PROJECT_VERSION}-${AT_MILESTONE}")
 file(WRITE "${CMAKE_BINARY_DIR}/version.txt" "${AT_VERSION}")
 
@@ -55,10 +55,11 @@ target_link_libraries(AftertraceAsset PUBLIC AftertraceSim)
 # The game executable.
 file(GLOB_RECURSE AT_GAME_SOURCES CONFIGURE_DEPENDS
     src/main.cpp src/platform/*.cpp src/platform/*.h src/render/*.cpp src/render/*.h
+    src/audio/*.cpp src/audio/*.h
     src/game/*.cpp src/game/*.h)
 add_executable(Aftertrace WIN32 ${AT_GAME_SOURCES})
 target_link_libraries(Aftertrace PRIVATE AftertraceNet AftertraceAsset imgui
-    d3d11 dxgi d3dcompiler winmm ole32 windowscodecs shell32)
+    d3d11 dxgi d3dcompiler winmm ole32 windowscodecs shell32 xaudio2)
 
 set_target_properties(Aftertrace PROPERTIES
     OUTPUT_NAME "AFTERTRACE"

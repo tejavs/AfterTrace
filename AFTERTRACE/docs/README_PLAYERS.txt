@@ -1,4 +1,4 @@
-AFTERTRACE - LAN test build (M8)  
+AFTERTRACE - LAN test build (M9)  
 ================================
 
 NEW TO THE GAME?
@@ -48,6 +48,9 @@ WHAT THIS BUILD IS
     - F  Phantom Clone (every 12 s): a fake you re-runs your last 3 seconds of movement,
       starting where you stand. Nobody can shoot it; they only see its echoes. A clone's
       echo has a tell: its scanlines drift UP, a real echo's drift DOWN.
+  SOUND. Echoes make a muffled sound from where they appear, about 2 seconds late like the
+  echo itself: footsteps, jumps, shots, hits. Wear headphones and listen for the ones behind
+  you. Nobody hears live footsteps or shots from other players.
   SNARE GRENADES. Glowing canisters on every map. Walk over one to pick it up (carry up to
   2; a taken one comes back after 25 s). Press G to throw: it bursts where it lands into an
   amber dome that lasts 8 seconds. Anyone inside - including you - moves at half speed and
@@ -116,7 +119,7 @@ CONTROLS
 SETTINGS (main menu, lobby, or Esc during a match)
   Mouse & view: mouse sensitivity, invert Y, field of view (70-120).
   Display: borderless fullscreen or a window size, VSync, menu and HUD size.
-  Audio: master and effects volume (the game has no sound yet; it comes in M9).
+  Audio: master and effects volume, with a test sound.
   Keys: click an action and press the new key or mouse button (mouse 4 / 5 work too).
   Everything is saved in user.cfg next to the game.
 

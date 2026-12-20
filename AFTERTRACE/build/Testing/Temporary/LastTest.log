@@ -1,10 +1,10 @@
-Start testing: Dec 20 19:26 India Standard Time
+Start testing: Dec 20 19:58 India Standard Time
 ----------------------------------------------------------
 1/3 Testing: simulation
 1/3 Test: simulation
 Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceTests.exe"
 Directory: E:/Repos/PcGames/AFTERTRACE/build
-"simulation" start time: Dec 20 19:26 India Standard Time
+"simulation" start time: Dec 20 19:58 India Standard Time
 Output:
 ----------------------------------------------------------
 Arena: 27 solids, walk 7.0 m/s, jump 7.50 m/s, gravity 20.0
@@ -123,10 +123,10 @@ Weapons
 
 91/91 checks passed
 <end of output>
-Test time =   0.02 sec
+Test time =   0.03 sec
 ----------------------------------------------------------
 Test Passed.
-"simulation" end time: Dec 20 19:26 India Standard Time
+"simulation" end time: Dec 20 19:58 India Standard Time
 "simulation" time elapsed: 00:00:00
 ----------------------------------------------------------
 
@@ -134,7 +134,7 @@ Test Passed.
 2/3 Test: network
 Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceNetTests.exe"
 Directory: E:/Repos/PcGames/AFTERTRACE/build
-"network" start time: Dec 20 19:26 India Standard Time
+"network" start time: Dec 20 19:58 India Standard Time
 Output:
 ----------------------------------------------------------
 Host starts
@@ -327,10 +327,10 @@ Rounds
 
 155/155 checks passed
 <end of output>
-Test time =  16.47 sec
+Test time =  16.56 sec
 ----------------------------------------------------------
 Test Passed.
-"network" end time: Dec 20 19:26 India Standard Time
+"network" end time: Dec 20 19:58 India Standard Time
 "network" time elapsed: 00:00:16
 ----------------------------------------------------------
 
@@ -338,7 +338,7 @@ Test Passed.
 3/3 Test: assets
 Command: "E:/Repos/PcGames/AFTERTRACE/build/Release/AftertraceAssetTests.exe"
 Directory: E:/Repos/PcGames/AFTERTRACE/build
-"assets" start time: Dec 20 19:26 India Standard Time
+"assets" start time: Dec 20 19:58 India Standard Time
 Output:
 ----------------------------------------------------------
 JSON reader
@@ -386,14 +386,25 @@ Weapon models (Sci-Fi Modular Guns)
   [PASS] loads Sniper_2.gltf  (value 0.0000)
   [PASS] Sniper_2.gltf: muzzle end is at -X (value 0.0853)
   [PASS] pistol < scatter blaster < rail shooter in length (value 0.0000)
+Sounds
+  [PASS] sounds.cfg loads (value 0.0000)
+  [PASS] every sound the game plays is listed (value 0.0000)
+  [PASS] every sound file is 44.1 kHz 16-bit mono (value 52.0000)
+  [PASS] sounds are short (s) (value 1.2000)
+  [PASS] no sound is clipped (value 0.9500)
+  [PASS] broken WAV files are refused (value 0.0000)
+  [PASS] sounds pan to the side they come from (value 0.7237)
+  [PASS] turning round swaps the sides (value 0.7237)
+  [PASS] ahead is centred, nearer is louder (value 0.7071)
+  [PASS] silent beyond 45 m (value 0.0000)
 
-35/35 checks passed
+45/45 checks passed
 <end of output>
-Test time =   0.64 sec
+Test time =   0.72 sec
 ----------------------------------------------------------
 Test Passed.
-"assets" end time: Dec 20 19:26 India Standard Time
+"assets" end time: Dec 20 19:58 India Standard Time
 "assets" time elapsed: 00:00:00
 ----------------------------------------------------------
 
-End testing: Dec 20 19:26 India Standard Time
+End testing: Dec 20 19:58 India Standard Time

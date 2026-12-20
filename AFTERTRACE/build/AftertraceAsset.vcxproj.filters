@@ -13,6 +13,9 @@
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Retarget.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Wav.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Animation.h">
@@ -25,6 +28,9 @@
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Retarget.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\asset\Wav.h">
       <Filter>Header Files</Filter>
     </ClInclude>
   </ItemGroup>

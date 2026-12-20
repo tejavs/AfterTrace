@@ -1,6 +1,9 @@
 ﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="17.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <ItemGroup>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Audio.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\App.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -45,6 +48,12 @@
     </ClCompile>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Audio.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Mix.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\game\App.h">
       <Filter>Header Files</Filter>
     </ClInclude>

@@ -5,10 +5,16 @@
 #include "asset/Model.h"
 #include "asset/Obj.h"
 #include "asset/Retarget.h"
+#include "asset/Wav.h"
+#include "audio/Mix.h"
+#include "core/Config.h"
 #include "core/Json.h"
 
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
+#include <cstdlib>
+#include <sstream>
 #include <string>
 
 using namespace at;
@@ -286,6 +292,64 @@ int main() {
                   frontH1 - frontH0);
         }
         check(lengths[0] < lengths[1] && lengths[1] < lengths[2], "pistol < scatter blaster < rail shooter in length");
+    }
+
+    std::printf("Sounds\n");
+    {
+        const std::wstring dir = widen(std::string(AT_SOURCE_DIR) + "/assets/audio/");
+        Config list;
+        check(list.load(dir + L"sounds.cfg"), "sounds.cfg loads");
+        // Every sound the game asks for (src/game/App.cpp).
+        const char* names[] = {"shot_pistol", "shot_scatter", "shot_rail", "reload", "reload_done", "swap", "step", "jump",
+                               "land", "scan", "clone", "throw", "pickup", "snare_burst", "hit", "headshot", "blocked",
+                               "kill", "hurt", "death", "respawn", "body", "countdown", "go", "last_seconds",
+                               "sudden_death", "round_win", "round_lose", "victory", "defeat", "draw", "echo_steps",
+                               "echo_idle", "ui_click"};
+        int missing = 0, bad = 0, files = 0;
+        float longest = 0, peak = 0;
+        for (const char* n : names) {
+            std::istringstream line(list.getString(n, ""));
+            float volume = 0, jitter = 0;
+            line >> volume >> jitter;
+            std::string f;
+            int variants = 0;
+            while (line >> f) {
+                ++variants;
+                ++files;
+                WavData w;
+                std::string wavError;
+                if (!loadWav(dir + widen(f), w, wavError) || w.rate != 44100) {
+                    std::printf("  %s: %s\n", f.c_str(), wavError.c_str());
+                    ++bad;
+                    continue;
+                }
+                longest = std::max(longest, static_cast<float>(w.samples.size()) / 44100.0f);
+                for (int16_t v : w.samples) peak = std::max(peak, std::abs(static_cast<float>(v)) / 32768.0f);
+            }
+            if (variants == 0 || volume <= 0 || volume > 1) {
+                std::printf("  %s: missing or bad volume\n", n);
+                ++missing;
+            }
+        }
+        check(missing == 0, "every sound the game plays is listed", missing);
+        check(bad == 0, "every sound file is 44.1 kHz 16-bit mono", files);
+        check(longest < 1.5f, "sounds are short (s)", longest);
+        check(peak < 0.97f, "no sound is clipped", peak);
+
+        WavData w;
+        std::string wavError;
+        check(!parseWav("RIFF", w, wavError) && !parseWav("RIFF....WAVEdata\xff\xff\xff\x7f", w, wavError),
+              "broken WAV files are refused");
+
+        const Vec3 ear{0, 1.6f, 0};  // facing +Z, right is +X
+        const StereoGain r = positionalGain(ear, 0, {10, 1.6f, 0}), l = positionalGain(ear, 0, {-10, 1.6f, 0});
+        check(r.right > r.left * 3 && l.left > l.right * 3, "sounds pan to the side they come from", r.right);
+        const StereoGain turned = positionalGain(ear, 3.14159265f, {10, 1.6f, 0});
+        check(turned.left > turned.right * 3, "turning round swaps the sides", turned.left);
+        const StereoGain f = positionalGain(ear, 0, {0, 1.6f, 10}), n2 = positionalGain(ear, 0, {0, 1.6f, 3});
+        check(std::fabs(f.left - f.right) < 0.01f && n2.left > f.left, "ahead is centred, nearer is louder", n2.left);
+        const StereoGain gone = positionalGain(ear, 0, {0, 1.6f, 60});
+        check(gone.left == 0 && gone.right == 0, "silent beyond 45 m");
     }
 
     std::printf("\n%d/%d checks passed\n", g_checks - g_failures, g_checks);

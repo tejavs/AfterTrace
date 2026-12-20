@@ -206,6 +206,11 @@ void EchoView::build(std::vector<FxVertex>& out, std::vector<EchoFigure>* figure
             continue;
         }
         ++visible_;
+        if (e->owner != localId && std::find(seenIds_.begin(), seenIds_.end(), e->id) == seenIds_.end()) {
+            seenIds_.push_back(e->id);
+            if (seenIds_.size() > 256) seenIds_.erase(seenIds_.begin(), seenIds_.begin() + 128);
+            appeared_.push_back(*e);
+        }
 
         const float age = (nowTick - static_cast<float>(e->dueTick)) / lifeTicks;  // 0..1
         const float fadeIn = std::clamp((nowTick - static_cast<float>(e->dueTick)) / 6.0f, 0.0f, 1.0f);

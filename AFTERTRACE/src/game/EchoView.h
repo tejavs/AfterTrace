@@ -36,6 +36,8 @@ public:
         echoes_.clear();
         scanned_.clear();
         archive_.clear();
+        seenIds_.clear();
+        appeared_.clear();
         scanTick_ = -1e9f;
     }
     // A Pulse Scan result: shown from now for `duration` seconds, through walls.
@@ -52,6 +54,13 @@ public:
     // `xray` receives glow that must be drawn without depth testing (scan results), if given.
     void build(std::vector<FxVertex>& out, std::vector<EchoFigure>* figures, const Camera& cam,
                const CollisionWorld& world, uint8_t localId, float nowTick, std::vector<FxVertex>* xray = nullptr);
+    // Other players' echoes that came into view since the last call (each one once): these make a sound.
+    // An echo behind a wall is never listed, so sound gives away nothing the rules hide.
+    std::vector<Echo> takeAppeared() {
+        std::vector<Echo> out;
+        out.swap(appeared_);
+        return out;
+    }
     int visibleCount() const { return visible_; }
     int hiddenByWalls() const { return hidden_; }
 
@@ -59,6 +68,8 @@ private:
     std::vector<Echo> echoes_;
     std::vector<Echo> scanned_;
     std::vector<Echo> archive_;
+    std::vector<uint32_t> seenIds_;  // visible echoes already reported by takeAppeared
+    std::vector<Echo> appeared_;
     Vec3 scanOrigin_;
     float scanTick_ = -1e9f, scanRadius_ = 0, scanDuration_ = 1.5f;
     EchoSettings settings_;

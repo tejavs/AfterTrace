@@ -88,6 +88,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
             else if (a == L"--name" && hasNext) options.name = narrow(argv[++i]);
             else if (a == L"--host") options.host = true;
             else if (a == L"--practice") options.practice = true;
+            else if (a == L"--mute") options.mute = true;
             else if (a == L"--map-view") options.mapView = true;
             else if (a == L"--rounds" && hasNext) options.rounds = _wtoi(argv[++i]);
             else if (a == L"--settings" && hasNext) options.settingsTab = _wtoi(argv[++i]);

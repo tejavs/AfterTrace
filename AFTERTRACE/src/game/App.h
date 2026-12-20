@@ -1,4 +1,5 @@
 #pragma once
+#include "audio/Audio.h"
 #include "core/Config.h"
 #include "game/CombatHud.h"
 #include "game/HowToPlay.h"
@@ -51,6 +52,7 @@ struct LaunchOptions {
     float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
     bool practice = false;     // start a practice session (single player against bots)
     int rounds = 0;            // host: rounds per match (0 = the lobby choice)
+    bool mute = false;         // no sound (several copies on one PC)
     bool mapView = false;      // testing: open the lobby in "View map"
     int settingsTab = -1;      // testing: open Settings at this tab (0 mouse, 1 display, 2 audio, 3 keys)
     int bots = -1;             // host: number of bots (-1 = the saved choice)
@@ -252,6 +254,26 @@ private:
     float lobbyFloor(float x, float z, float nearY) const;  // floor height there, or nearY if there is none
     Camera lobbyCamera(float timeSeconds) const;
     void drawMapView();
+    bool lobbyLoading_ = false;   // the picked map is still being built in the background
+    MapData lobbyNext_;           // the map being waited for
+    std::string lobbyNextName_;
+    // A free spot with floor under it, as close to `want` as possible; false if there is none nearby.
+    bool lobbySpot(Vec3 want, const std::vector<Vec3>& taken, Vec3& out) const;
+
+    // Sound
+    Audio audio_;
+    struct SoundState {  // last tick's values: sounds play when something changes
+        bool valid = false, alive = true, grounded = true, results = false;
+        float fallSpeed = 0, stride = 0, scan = 0, clone = 0;
+        std::array<float, 2> reload{0, 0};
+        uint8_t slot = 0, grenades = 0, round = 1;
+        net::MatchPhase phase = net::MatchPhase::Countdown;
+        int countdown = -1;
+    } heard_;
+    void updateSounds(float dt);
+    void playEcho(const Echo& e);
+    void playHit(const net::HitConfirm& h);
+    void playKill(const net::KillInfo& k);
     MapData lobbyMap_;
     CollisionWorld lobbyWorld_;
     int lobbyScene_ = -1;

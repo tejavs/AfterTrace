@@ -4,6 +4,7 @@
 #include <DirectXMath.h>
 #include <dxgi1_2.h>
 #include <wrl/client.h>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,6 +32,10 @@ public:
 
     // ---- Models (glTF). Upload once, draw many times.
     int createModel(const ModelData& model);  // returns a handle, -1 on failure
+    // The slow part of createModel (buffers, image decoding). Safe on any thread with COM initialised.
+    struct PreparedModel;
+    std::shared_ptr<PreparedModel> prepareModel(const ModelData& model) const;
+    int finishModel(PreparedModel& prepared);  // main thread: uploads the textures and returns the handle
     // Draws every mesh of the model. nodeGlobals: model-space node matrices (from the pose);
     // skin: skinning matrices for skinned meshes (may be empty = bind pose).
     void drawModel(int handle, const DirectX::XMFLOAT4X4& world, const std::vector<DirectX::XMFLOAT4X4>& nodeGlobals,
@@ -64,7 +69,12 @@ private:
     };
 
     bool createModelPipeline();
-    ComPtr<ID3D11ShaderResourceView> createTexture(const ImageData& image);
+    struct DecodedImage {
+        UINT w = 0, h = 0;  // 0 = could not be read
+        std::vector<uint8_t> pixels;
+    };
+    static DecodedImage decodeImage(const ImageData& image);
+    ComPtr<ID3D11ShaderResourceView> createTexture(const DecodedImage& image);
     bool createTargets(int width, int height);
     bool createPipeline();
 

@@ -24,17 +24,19 @@ Or open the folder in Visual Studio (CMake project) and build the `Aftertrace` t
 | `src/core` | Logging, config (tuning file), paths |
 | `src/platform` | Win32 window, raw mouse/keyboard input |
 | `src/render` | Direct3D 11 renderer and HLSL shaders (boxes, glow effects, lit/skinned/hologram models) |
-| `src/asset` | Asset library (no graphics): glTF 2.0 and OBJ loaders, skeletons, animation sampling, blending, retargeting |
+| `src/asset` | Asset library (no graphics): glTF 2.0, OBJ and WAV loaders, skeletons, animation sampling, blending, retargeting |
+| `src/audio` | Sound effects (XAudio2) and stereo placement |
 | `src/sim` | Simulation library (no graphics): maps, collision, player movement, weapons and shooting |
 | `src/net` | Network library: protocol, host server, client, LAN discovery, client prediction |
 | `src/game` | App state machine (menus, lobby, match), local player, UI |
-| `art_src/` | Raw CC0 art downloads (not shipped; see `docs/DEPENDENCIES.md`) |
+| `art_src/` | Raw CC0 downloads, sorted into `characters`, `weapons`, `maps` and `audio` (not shipped; see `docs/DEPENDENCIES.md`) |
 | `third_party/` | ENet 1.3.18 and Dear ImGui 1.93.1, vendored unmodified (see `docs/DEPENDENCIES.md`) |
-| `tests/` | Automated tests: `AftertraceTests.exe` (movement, weapons), `AftertraceNetTests.exe` (networking, combat), `AftertraceAssetTests.exe` (models), or `ctest -C Release` in `build\` |
+| `tests/` | Automated tests: `AftertraceTests.exe` (movement, weapons), `AftertraceNetTests.exe` (networking, combat), `AftertraceAssetTests.exe` (models, sounds), or `ctest -C Release` in `build\` |
 | `assets/config/tuning.cfg` | All balance values; press **F5** in game to reload |
+| `assets/audio/` | Sounds and `sounds.cfg` (volume, pitch variation, files per sound) |
 | `assets/maps/*.map` | Arena layouts (text format described in `src/game/Map.h`) |
-| `tools/` | Build and packaging scripts |
-| `docs/` | Dependency list, player README |
+| `tools/` | `build.ps1`, `package.ps1` (player ZIP), `handoff.ps1` (developer ZIP), `maps/` and `audio/` generators |
+| `docs/` | Dependency list, player README, roadmap, test report |
 
 ## Networking (M2)
 Listen-server model: the host's PC runs the authoritative simulation (`src/net/HostServer.cpp`) and plays at the same time.
@@ -153,6 +155,18 @@ the host decides when an ability fires. Values: `tuning.cfg` `ability.*`.
   camera rises and turns towards them. It only uses echoes you already received, so it never shows where the killer
   is now.
 
+## Sound (M9)
+- `src/audio/Audio.*` plays mono WAVs through XAudio2 with 32 voices (the oldest gives way). No sound device, or
+  `--mute`: every call does nothing. `Mix.h` places a sound left / right and fades it out at 45 m.
+- `App::updateSounds` compares each tick with the last one (jump, landing, steps, reload, swap, abilities, countdown,
+  round and match results). Hits, damage and kills play where their events arrive.
+- **Sound must not give away what the rules hide.** Other players make no live sounds. An echo plays its sound once,
+  when it first comes into view (`EchoView::takeAppeared`, so not through walls), from where it stands, lower and
+  muffled. A Phantom Clone's echoes sound like real ones. A falling body is heard only by those who can see it.
+- Rebuild the sounds: `node tools/audio/ogg2wav.mjs <tmp> art_src/audio/*/Audio`, then
+  `python tools/audio/make_sounds.py <tmp> .` (needs numpy and Microsoft Edge).
+- Map scenes are built on worker threads at start-up (`MapScene::prepare`); the main thread only uploads textures.
+
 ## Match flow, rounds and settings (M8)
 - **Rounds** (`MatchRules::rounds`, 1 / 3 / 5, picked in the lobby; needs a time limit). `HostServer::endRound` decides
   each round by `uniqueLeader` (a tie still goes to sudden death), adds a round win, and either ends the match (someone
@@ -165,7 +179,7 @@ the host decides when an ability fires. Values: `tuning.cfg` `ability.*`.
 - **Lobby map preview** (`App::updateLobbyMap`, `chooseLobbyView`, `lobbyCamera`): the lobby backdrop is the selected
   map. Clients find it by the display name in `LobbyInfo` (no format change). The camera stands on the spawn point with
   the widest view and floor for your character and the others. "View map" (`mapView_`) hides the panel and circles the
-  map; hosts can browse maps there. The first look at a kit map bakes its scene (about 1.5 s for Station Core).
+  map; hosts can browse maps there.
 - **Settings** (`src/game/Settings.*`, saved in `user.cfg`): mouse sensitivity (multiplier on `input.mouse_sensitivity`),
   invert Y, FOV, borderless fullscreen / window size (`Window::setDisplayMode`), VSync, UI scale (style rebuilt
   between frames), master / effects volume (stored for M9), and key bindings for every action (`Action`, swaps on
@@ -206,6 +220,7 @@ AFTERTRACE.exe --join 127.0.0.1 --name Bob --ready --walk
 AFTERTRACE.exe --practice --bots 3 --bot-skill 2 --autostart 4   # practice: 3 Hard bots (0 Easy, 1 Normal)
 AFTERTRACE.exe --host --bots 2 ...                  # LAN lobby with 2 bots
 AFTERTRACE.exe ... --rounds 3 --match-seconds 30    # best of 3, 30 s rounds
+AFTERTRACE.exe ... --mute                           # no sound (several copies on one PC)
 AFTERTRACE.exe --practice --map station_core.map --map-view      # the lobby in "View map"
 AFTERTRACE.exe --settings 3 --screenshot keys.png --frames 60   # open Settings at a tab (0-3)
 AFTERTRACE.exe --screenshot out.png --frames 120     # save one frame and exit

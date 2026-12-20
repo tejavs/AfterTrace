@@ -11,6 +11,6 @@
 | M6 | Combat: Sci-Fi Modular Guns as first-person weapons and on echoes, host hit checks, two weapons, auto-reload, health, death/respawn, shot and damage echoes, HUD, kill feed | Done |
 | M7 | Abilities (Pulse Scan, Phantom Clone) and killer-echo replay (animated) | Done |
 | M8 | Match flow and UI: optional rounds (best of 3 / 5), live standing and scoreboard, Settings menu (mouse, view, display, audio volumes, key bindings), live map preview in the lobby (assists tracked but hidden and worth 0 in free-for-all, kept for a later team mode; countdown, timer, sudden death, results and rematch done early in 0.1.0-m7.1; Station Core and Neon Rooftops maps added in 0.1.0-m7.2; Snare Grenade pick-ups in 0.1.0-m7.3; own echoes hidden and stronger hit feedback in 0.1.0-m7.4; fallen bodies in 0.1.0-m7.5; bots and Practice vs bots in 0.1.0-m7.6) | Done |
-| M9 | Audio, polish (including: the ~1.5 s freeze when Station Core first loads, and lobby holograms hovering over gaps on Neon Rooftops), test report, handoff ZIP | Next |
+| M9 | Sound effects with muffled, positioned echoes (Kenney packs), maps loaded in the background, lobby holograms on solid floor, test report, handoff ZIP | Done; open: play on two PCs (`docs/TEST_REPORT.md`) |
 
 Art sources and licenses: `docs/DEPENDENCIES.md`.

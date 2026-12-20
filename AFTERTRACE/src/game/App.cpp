@@ -117,6 +117,13 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
 
     setupImGui();
     applyDisplay();
+    audio_.init(baseDir_ + L"assets\\audio\\", options_.mute);
+    audio_.setVolumes(settings_.masterVolume, settings_.effectsVolume);
+    // Build every map's scene in the background now, so picking one in the lobby does not freeze the game.
+    for (const std::string& file : listMaps(baseDir_ + L"assets\\maps\\")) {
+        MapData m;
+        if (loadMap(mapPath(file), m)) scenes_.prepare(*renderer_, m);
+    }
     window_->setMessageHook([](HWND h, UINT m, WPARAM w, LPARAM l) {
         return ImGui_ImplWin32_WndProcHandler(h, m, w, l) != 0;
     });
@@ -136,6 +143,8 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
 
 void App::shutdown() {
     leaveSession();
+    scenes_.waitAll();
+    audio_.shutdown();
     browser_.stop();
     window_->setMessageHook(nullptr);
     ImGui_ImplDX11_Shutdown();
@@ -375,6 +384,7 @@ void App::beginMatch(const net::MatchStart& start) {
     haveClock_ = false;
     pauseOpen_ = false;
     matchTicks_ = 0;
+    heard_ = {};
     screen_ = Screen::Match;
     if (window_->focused()) setCaptured(true);
     logf("Match %u: %s", start.matchId, matchMap_.name.c_str());
@@ -544,6 +554,7 @@ void App::tick(float dt) {
         for (const auto& f : fake)
             if (matchTicks_ == t0 + static_cast<uint32_t>(f.at * kTickRate)) {
                 hud_.onHitConfirm({f.flags, f.damage});
+                playHit({f.flags, f.damage});
                 if (f.flags & 2) {  // and a fallen body 4 m ahead, facing you
                     net::KillInfo k;
                     k.victim = 1;
@@ -562,6 +573,7 @@ void App::tick(float dt) {
         const PlayerState& st = local_.state();
         const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
         const int weapon = st.weapons.weapon();
+        audio_.play(weapon == 2 ? "shot_rail" : weapon == 1 ? "shot_scatter" : "shot_pistol");
         shotDirections(matchCombat_.weapons[static_cast<size_t>(weapon)], cmd.yaw, cmd.pitch,
                        shotSeed(me, st.weapons.shots), shotDirs_);
         const Camera cam = local_.camera(1.0f, settings_.fov);
@@ -643,12 +655,109 @@ void App::tick(float dt) {
             others_ = next;
         }
     }
+    updateSounds(dt);
+}
+
+// ============================================================================ sound
+
+void App::updateSounds(float dt) {
+    const PlayerState& st = local_.state();
+    SoundState& h = heard_;
+    const float left = phaseEndTick_ > 0 ? (static_cast<float>(phaseEndTick_) - serverNowTick(0.0f)) / kTickRate : -1.0f;
+    const int secs = left > 0 ? static_cast<int>(std::ceil(left)) : -1;
+    const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+    if (h.valid) {
+        // Your own body, weapon and abilities.
+        if (st.alive && !h.alive) audio_.play("respawn");
+        if (st.alive && h.alive && round_ == h.round) {
+            if (h.grounded && !st.grounded && st.vel.y > 3.0f) audio_.play("jump");
+            if (!h.grounded && st.grounded && h.fallSpeed > 4.0f)
+                audio_.play("land", std::clamp(h.fallSpeed / 12.0f, 0.4f, 1.0f));
+            h.stride = st.grounded ? h.stride + lengthXZ(st.vel) * dt : 0.0f;
+            if (h.stride > 2.4f) {
+                h.stride = 0;
+                audio_.play("step");
+            }
+            const size_t slot = st.weapons.slot & 1;
+            if (st.weapons.slot != h.slot) audio_.play("swap");
+            if (st.weapons.reload[slot] > 0 && h.reload[slot] <= 0) audio_.play("reload");
+            if (st.weapons.reload[slot] <= 0 && h.reload[slot] > 0) audio_.play("reload_done");
+            if (st.abilities.scan > h.scan + 1.0f) audio_.play("scan");
+            if (st.abilities.clone > h.clone + 1.0f) audio_.play("clone");
+            if (st.grenades < h.grenades) audio_.play("throw");
+            if (st.grenades > h.grenades) audio_.play("pickup");
+        }
+        // Match flow.
+        if (matchPhase_ == net::MatchPhase::Countdown && secs > 0 && secs != h.countdown) audio_.play("countdown");
+        if (matchPhase_ == net::MatchPhase::Playing && matchRules_.duration > 0 && secs > 0 && secs <= 10 &&
+            secs != h.countdown)
+            audio_.play("last_seconds");
+        if (matchPhase_ != h.phase) {
+            if (matchPhase_ == net::MatchPhase::Playing) audio_.play("go");
+            if (matchPhase_ == net::MatchPhase::SuddenDeath) audio_.play("sudden_death");
+            if (matchPhase_ == net::MatchPhase::RoundOver)
+                audio_.play(roundWinner_ == 255 ? "draw" : roundWinner_ == me ? "round_win" : "round_lose");
+        }
+        if (showResults_ && !h.results)
+            audio_.play(result_.winner == 255 ? "draw" : result_.winner == me ? "victory" : "defeat");
+    } else if (matchPhase_ == net::MatchPhase::Countdown) {
+        audio_.play("countdown");
+    }
+    h.valid = true;
+    h.alive = st.alive;
+    h.grounded = st.grounded;
+    h.fallSpeed = -st.vel.y;
+    h.slot = st.weapons.slot;
+    h.reload = st.weapons.reload;
+    h.scan = st.abilities.scan;
+    h.clone = st.abilities.clone;
+    h.grenades = st.grenades;
+    h.round = round_;
+    h.phase = matchPhase_;
+    h.countdown = secs;
+    h.results = showResults_;
+}
+
+void App::playHit(const net::HitConfirm& h) {
+    if (h.flags & 2) audio_.play("kill");
+    else if (h.flags & 4) audio_.play("headshot");
+    else if (h.flags & 1) audio_.play("hit");
+    else if (h.flags & 8) audio_.play("blocked");
+}
+
+// A body falling: heard only by those who can see it (your own elimination has its own sound).
+void App::playKill(const net::KillInfo& k) {
+    const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
+    if (k.victim == me) {
+        audio_.play("death");
+        return;
+    }
+    const Vec3 eye = local_.state().pos + Vec3{0, 1.6f, 0};
+    if (!matchWorld_.segmentBlocked(eye, k.pos + Vec3{0, 0.9f, 0})) audio_.playAt("body", k.pos);
+}
+
+// Echoes sound like what they show, but lower and muffled. A Phantom Clone's echoes sound exactly like real ones.
+void App::playEcho(const Echo& e) {
+    const Vec3 at = e.pos + Vec3{0, 1.0f, 0};
+    switch (e.type) {
+    case EchoType::Move: audio_.playAt("echo_steps", at, true); break;
+    case EchoType::Jump: audio_.playAt("jump", at, true, 1.6f); break;
+    case EchoType::Idle: audio_.playAt("echo_idle", at, true); break;
+    case EchoType::Shot: audio_.playAt(e.detail == 2 ? "shot_rail" : e.detail == 1 ? "shot_scatter" : "shot_pistol", at, true); break;
+    case EchoType::Damage: audio_.playAt(e.detail ? "body" : "hurt", at, true); break;
+    case EchoType::Ability: audio_.playAt("scan", at, true); break;
+    default: break;
+    }
 }
 
 // ============================================================================ rendering
 
 void App::applyGrenadeState(const net::Snapshot& snap, double now, float dt) {
     pickupMask_ = snap.pickups;
+    for (const SnareZone& z : snap.snares) {
+        const bool known = std::any_of(snares_.begin(), snares_.end(), [&](const SnareZone& o) { return o.id == z.id; });
+        if (!known) audio_.playAt("snare_burst", z.center);  // everyone sees the dome, so everyone may hear it
+    }
     snares_ = snap.snares;
     local_.setSnares(snares_);
     auto blend = [&](double received) {
@@ -872,23 +981,55 @@ float App::lobbyFloor(float x, float z, float nearY) const {
 
 void App::updateLobbyMap() {
     const net::LobbyInfo& info = host_ ? host_->lobby() : client_->lobby();
-    if (info.mapName == lobbyMapName_) return;
-    lobbyMapName_ = info.mapName;
+    if (info.mapName == lobbyMapName_) {
+        lobbyLoading_ = false;
+        lobbyNextName_.clear();
+        return;
+    }
     std::string file;
     if (host_ && !mapChoices_.empty()) file = mapChoices_[static_cast<size_t>(mapChoice_)].first;
     else
         for (const auto& m : mapChoices_)
             if (m.second == info.mapName) file = m.first;
-    const double t0 = net::nowSeconds();
-    lobbyMapKnown_ = !file.empty() && loadMap(mapPath(file), lobbyMap_);
-    if (!lobbyMapKnown_) {
-        logf("Lobby: the host's map \"%s\" is not on this PC", info.mapName.c_str());
-        lobbyMap_ = menuMap_;
+    if (lobbyNextName_ != info.mapName) {
+        lobbyNextName_ = info.mapName;
+        lobbyMapKnown_ = !file.empty() && loadMap(mapPath(file), lobbyNext_);
+        if (!lobbyMapKnown_) {
+            logf("Lobby: the host's map \"%s\" is not on this PC", info.mapName.c_str());
+            lobbyNext_ = menuMap_;
+        }
     }
+    // Keep showing the last map until the new one is built (a moment, and only right after starting the game).
+    lobbyLoading_ = !scenes_.ready(*renderer_, lobbyNext_);
+    const bool first = lobbyMap_.spawns.empty();
+    if (lobbyLoading_ && !first) return;
+    const double t0 = net::nowSeconds();
+    lobbyMap_ = lobbyLoading_ ? menuMap_ : lobbyNext_;
+    if (!lobbyLoading_) lobbyMapName_ = info.mapName;
     lobbyWorld_.build(lobbyMap_.collisionBoxes());
     lobbyScene_ = scenes_.use(*renderer_, lobbyMap_);
     chooseLobbyView();
     logf("Lobby: showing %s (%.0f ms)", lobbyMap_.name.c_str(), (net::nowSeconds() - t0) * 1000.0);
+}
+
+bool App::lobbySpot(Vec3 want, const std::vector<Vec3>& taken, Vec3& out) const {
+    const Vec3 eye = lobbyCamFeet_ + Vec3{0, 2.1f, 0};
+    for (float r = 0; r < 4.5f; r += 0.4f)
+        for (int k = 0; k < (r > 0 ? 16 : 1); ++k) {
+            Vec3 p = want + forwardXZ(static_cast<float>(k) * kPi / 8.0f) * r;
+            p.y = lobbyFloor(p.x, p.z, lobbyCamFeet_.y);
+            bool ok = true;
+            for (const Vec3& t : taken) ok = ok && lengthXZ(p - t) > 0.9f;
+            // Floor under both feet, not just a corner; nothing in the way of the body or the view.
+            for (float dx : {-0.25f, 0.25f})
+                for (float dz : {-0.25f, 0.25f})
+                    ok = ok && lobbyWorld_.segmentBlocked(p + Vec3{dx, 0.3f, dz}, p + Vec3{dx, -0.3f, dz});
+            const AABB body{p + Vec3{-0.35f, 0.1f, -0.35f}, p + Vec3{0.35f, 1.9f, 0.35f}};
+            if (!ok || lobbyWorld_.overlapsAny(body) || lobbyWorld_.segmentBlocked(eye, p + Vec3{0, 1.6f, 0})) continue;
+            out = p;
+            return true;
+        }
+    return false;
 }
 
 // Stands the camera on the spawn point with the widest view where your character has floor and room in front.
@@ -964,7 +1105,10 @@ void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
         p.y = lobbyFloor(p.x, p.z, lobbyCamFeet_.y);
         return p;
     };
-    const Vec3 spot = standAt(4.2f, 4.2f * across);
+    std::vector<Vec3> taken;
+    Vec3 spot = standAt(4.2f, 4.2f * across);
+    lobbySpot(spot, taken, spot);
+    taken.push_back(spot);
     ModelStyle lit;
     lit.emissive = 0.08f;
     const int anim = options_.previewAnim > 0 && options_.previewAnim < static_cast<int>(CharAnim::Count)
@@ -990,7 +1134,9 @@ void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
         EchoFigure f;
         const float side = (n % 2 == 0 ? 1.0f : -1.0f) * (1.2f + 0.9f * static_cast<float>(n / 2));
         const float ahead = 7.2f + 0.8f * static_cast<float>(n / 2);
-        f.pos = standAt(ahead, ahead * across + side);
+        ++n;
+        if (!lobbySpot(standAt(ahead, ahead * across + side), taken, f.pos)) continue;  // no floor anywhere near
+        taken.push_back(f.pos);
         f.yaw = cam.yaw + kPi + 0.2f * side;
         f.anim = CharAnim::PistolIdle;
         f.animTime = timeSeconds + static_cast<float>(p.id) * 0.7f;
@@ -999,7 +1145,6 @@ void App::renderLobbyBackdrop(float timeSeconds, Camera& cam) {
         f.color = {c.x, c.y, c.z, 0.8f};
         f.outfit = p.outfit;
         figs.push_back(f);
-        ++n;
     }
     drawFigures(figs);
 }
@@ -1122,25 +1267,39 @@ void App::pollCombatEvents() {
         for (const net::LobbyPlayer& p : info->players)
             if (p.id < knownNames_.size()) knownNames_[p.id] = p.name;
     if (host_) {
-        for (const net::DamageInfo& d : host_->takeLocalDamage()) hud_.onDamage(d);
+        for (const net::DamageInfo& d : host_->takeLocalDamage()) {
+            hud_.onDamage(d);
+            if (!d.fatal) audio_.play("hurt");
+        }
         for (net::ScanResult& s : host_->takeLocalScans())
             echoView_.addScan(s.origin, static_cast<float>(host_->serverTick()), matchCombat_.scanRadius,
                               matchCombat_.scanDuration, std::move(s.echoes));
-        for (const net::HitConfirm& h : host_->takeLocalHitConfirms()) hud_.onHitConfirm(h);
+        for (const net::HitConfirm& h : host_->takeLocalHitConfirms()) {
+            hud_.onHitConfirm(h);
+            playHit(h);
+        }
         for (const net::KillInfo& k : host_->takeKills()) {
             hud_.onKill(k);
             addCorpse(k);
+            playKill(k);
         }
         hud_.setScores(host_->scores());
     } else if (client_) {
-        for (const net::DamageInfo& d : client_->takeDamage()) hud_.onDamage(d);
+        for (const net::DamageInfo& d : client_->takeDamage()) {
+            hud_.onDamage(d);
+            if (!d.fatal) audio_.play("hurt");
+        }
         for (net::ScanResult& s : client_->takeScans())
             echoView_.addScan(s.origin, serverNowTick(0.0f), matchCombat_.scanRadius, matchCombat_.scanDuration,
                               std::move(s.echoes));
-        for (const net::HitConfirm& h : client_->takeHitConfirms()) hud_.onHitConfirm(h);
+        for (const net::HitConfirm& h : client_->takeHitConfirms()) {
+            hud_.onHitConfirm(h);
+            playHit(h);
+        }
         for (const net::KillInfo& k : client_->takeKills()) {
             hud_.onKill(k);
             addCorpse(k);
+            playKill(k);
         }
         hud_.setScores(client_->scores());
     }
@@ -1172,6 +1331,8 @@ void App::render(float alpha, float timeSeconds) {
         xrayScratch_.clear();
         echoView_.build(fxScratch_, chars_.loaded() ? &figures_ : nullptr, cam, matchWorld_, me, serverNowTick(alpha),
                         &xrayScratch_);
+        audio_.setListener({cam.pos.x, cam.pos.y, cam.pos.z}, cam.yaw);
+        for (const Echo& e : echoView_.takeAppeared()) playEcho(e);
         if (replay_.active) buildKillerReplay(serverNowTick(alpha), xrayScratch_, figures_);
         for (EchoFigure& f : figures_) f.outfit = outfitOf(f.player);
         if (!others_.empty()) {
@@ -1246,6 +1407,7 @@ void App::render(float alpha, float timeSeconds) {
     ImGui_ImplWin32_NewFrame();
     ImGui::NewFrame();
     drawUI();
+    if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) audio_.play("ui_click");
     ImGui::Render();
     renderer_->beginUI();
     ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
@@ -1263,6 +1425,11 @@ void App::drawUI() {
         else if (settingsOpen_) drawSettings();
         else if (pauseOpen_ && !howTo_.isOpen()) drawPauseMenu();
         break;
+    }
+    if (screen_ == Screen::Lobby && lobbyLoading_) {
+        const ImGuiViewport* vp = ImGui::GetMainViewport();
+        ImGui::GetForegroundDrawList()->AddText(ImVec2(vp->Pos.x + vp->Size.x - 190 * uiScale_, vp->Pos.y + 24 * uiScale_),
+                                                IM_COL32(120, 220, 255, 255), "Loading map...");
     }
     if (echoPanelOpen_ && (screen_ == Screen::Lobby || screen_ == Screen::Match)) drawEchoPanel();
     if (howTo_.draw(uiScale_, titleFont_) && !tutorialSeen_) {
@@ -1930,7 +2097,9 @@ void App::drawSettings() {
                     settings_.effectsVolume = fx / 100.0f;
                     changed = true;
                 }
-                ImGui::TextColored(kWarn, "The game has no sound yet: it arrives in M9. These volumes are saved for it.");
+                if (ImGui::Button("Play a test sound")) audio_.play("shot_pistol");
+                ImGui::TextColored(kMuted, "Echoes make muffled sounds from where they appear: listen for them behind you.");
+                if (changed) audio_.setVolumes(settings_.masterVolume, settings_.effectsVolume);
                 ImGui::EndTabItem();
             }
             if (ImGui::BeginTabItem("Keys", nullptr, settingsTab_ == 3 ? ImGuiTabItemFlags_SetSelected : 0)) {

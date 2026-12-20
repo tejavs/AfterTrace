@@ -113,12 +113,12 @@
       <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
       <UseFullPaths>false</UseFullPaths>
       <WarningLevel>Level4</WarningLevel>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m8";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="Debug"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m9";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="Debug"</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
     </ClCompile>
     <ResourceCompile>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_DEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m8\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"Debug\"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_DEBUG;_WINDOWS;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m9\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"Debug\"</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>E:\Repos\PcGames\AFTERTRACE\src;E:\Repos\PcGames\AFTERTRACE\third_party\enet\include;E:\Repos\PcGames\AFTERTRACE\third_party\imgui;E:\Repos\PcGames\AFTERTRACE\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
     <Midl>
@@ -142,7 +142,7 @@ exit /b %1
 if %errorlevel% neq 0 goto :VCEnd</Command>
     </PostBuildEvent>
     <Link>
-      <AdditionalDependencies>Debug\AftertraceNet.lib;Debug\AftertraceAsset.lib;Debug\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;Debug\enet.lib;ws2_32.lib;iphlpapi.lib;Debug\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalDependencies>Debug\AftertraceNet.lib;Debug\AftertraceAsset.lib;Debug\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;xaudio2.lib;Debug\enet.lib;ws2_32.lib;iphlpapi.lib;Debug\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
       <DataExecutionPrevention></DataExecutionPrevention>
@@ -183,14 +183,14 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
       <UseFullPaths>false</UseFullPaths>
       <WarningLevel>Level4</WarningLevel>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m8";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="Release"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m9";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="Release"</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <DebugInformationFormat>
       </DebugInformationFormat>
       <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
     </ClCompile>
     <ResourceCompile>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m8\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"Release\"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m9\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"Release\"</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>E:\Repos\PcGames\AFTERTRACE\src;E:\Repos\PcGames\AFTERTRACE\third_party\enet\include;E:\Repos\PcGames\AFTERTRACE\third_party\imgui;E:\Repos\PcGames\AFTERTRACE\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
     <Midl>
@@ -214,7 +214,7 @@ exit /b %1
 if %errorlevel% neq 0 goto :VCEnd</Command>
     </PostBuildEvent>
     <Link>
-      <AdditionalDependencies>Release\AftertraceNet.lib;Release\AftertraceAsset.lib;Release\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;Release\enet.lib;ws2_32.lib;iphlpapi.lib;Release\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalDependencies>Release\AftertraceNet.lib;Release\AftertraceAsset.lib;Release\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;xaudio2.lib;Release\enet.lib;ws2_32.lib;iphlpapi.lib;Release\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
       <DataExecutionPrevention></DataExecutionPrevention>
@@ -255,14 +255,14 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
       <UseFullPaths>false</UseFullPaths>
       <WarningLevel>Level4</WarningLevel>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m8";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="MinSizeRel"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m9";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="MinSizeRel"</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <DebugInformationFormat>
       </DebugInformationFormat>
       <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
     </ClCompile>
     <ResourceCompile>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m8\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"MinSizeRel\"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m9\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"MinSizeRel\"</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>E:\Repos\PcGames\AFTERTRACE\src;E:\Repos\PcGames\AFTERTRACE\third_party\enet\include;E:\Repos\PcGames\AFTERTRACE\third_party\imgui;E:\Repos\PcGames\AFTERTRACE\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
     <Midl>
@@ -286,7 +286,7 @@ exit /b %1
 if %errorlevel% neq 0 goto :VCEnd</Command>
     </PostBuildEvent>
     <Link>
-      <AdditionalDependencies>MinSizeRel\AftertraceNet.lib;MinSizeRel\AftertraceAsset.lib;MinSizeRel\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;MinSizeRel\enet.lib;ws2_32.lib;iphlpapi.lib;MinSizeRel\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalDependencies>MinSizeRel\AftertraceNet.lib;MinSizeRel\AftertraceAsset.lib;MinSizeRel\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;xaudio2.lib;MinSizeRel\enet.lib;ws2_32.lib;iphlpapi.lib;MinSizeRel\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
       <DataExecutionPrevention></DataExecutionPrevention>
@@ -328,12 +328,12 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <TreatWChar_tAsBuiltInType></TreatWChar_tAsBuiltInType>
       <UseFullPaths>false</UseFullPaths>
       <WarningLevel>Level4</WarningLevel>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m8";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="RelWithDebInfo"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING="0.1.0-m9";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR="RelWithDebInfo"</PreprocessorDefinitions>
       <ObjectFileName>$(IntDir)</ObjectFileName>
       <ScanSourceForModuleDependencies>false</ScanSourceForModuleDependencies>
     </ClCompile>
     <ResourceCompile>
-      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m8\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"RelWithDebInfo\"</PreprocessorDefinitions>
+      <PreprocessorDefinitions>%(PreprocessorDefinitions);WIN32;_WINDOWS;NDEBUG;UNICODE;_UNICODE;NOMINMAX;WIN32_LEAN_AND_MEAN;AT_VERSION_STRING=\"0.1.0-m9\";IMGUI_DISABLE_OBSOLETE_FUNCTIONS;CMAKE_INTDIR=\"RelWithDebInfo\"</PreprocessorDefinitions>
       <AdditionalIncludeDirectories>E:\Repos\PcGames\AFTERTRACE\src;E:\Repos\PcGames\AFTERTRACE\third_party\enet\include;E:\Repos\PcGames\AFTERTRACE\third_party\imgui;E:\Repos\PcGames\AFTERTRACE\third_party\imgui\backends;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ResourceCompile>
     <Midl>
@@ -357,7 +357,7 @@ exit /b %1
 if %errorlevel% neq 0 goto :VCEnd</Command>
     </PostBuildEvent>
     <Link>
-      <AdditionalDependencies>RelWithDebInfo\AftertraceNet.lib;RelWithDebInfo\AftertraceAsset.lib;RelWithDebInfo\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;RelWithDebInfo\enet.lib;ws2_32.lib;iphlpapi.lib;RelWithDebInfo\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
+      <AdditionalDependencies>RelWithDebInfo\AftertraceNet.lib;RelWithDebInfo\AftertraceAsset.lib;RelWithDebInfo\imgui.lib;d3d11.lib;dxgi.lib;d3dcompiler.lib;winmm.lib;ole32.lib;windowscodecs.lib;shell32.lib;xaudio2.lib;RelWithDebInfo\enet.lib;ws2_32.lib;iphlpapi.lib;RelWithDebInfo\AftertraceSim.lib;dwmapi.lib;winmm.lib;kernel32.lib;user32.lib;gdi32.lib;winspool.lib;shell32.lib;ole32.lib;oleaut32.lib;uuid.lib;comdlg32.lib;advapi32.lib</AdditionalDependencies>
       <AdditionalLibraryDirectories>%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <AdditionalOptions>%(AdditionalOptions) /machine:x64</AdditionalOptions>
       <DataExecutionPrevention></DataExecutionPrevention>
@@ -432,6 +432,9 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Audio.cpp" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Audio.h" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\audio\Mix.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\App.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\game\App.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\game\CharacterKit.cpp" />
