@@ -1,6 +1,7 @@
-# AFTERTRACE test report: 0.1.0-m9
+# AFTERTRACE test report: 1.0.0
 
-Date: 2026-12-20. Tested on one Windows 11 PC (NVIDIA graphics, 1920 x 1080). Everything below was run on the m9 code.
+Tested on one Windows 11 PC (NVIDIA graphics, 1920 x 1080). The automated tests were run on 1.0.0 (2026-12-30); the
+scripted runs on 0.1.0-m9 (2026-12-20). 1.0.0 changes menus, version and save folder, not gameplay or network code.
 
 ## Automated tests: all pass
 Run with `ctest --test-dir build -C Release -V`.

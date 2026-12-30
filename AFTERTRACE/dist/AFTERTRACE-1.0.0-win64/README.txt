@@ -1,12 +1,13 @@
-AFTERTRACE - LAN test build (M9)  
-================================
+AFTERTRACE: ECHOES OF THE UNSEEN - version 1.0.0
+================================================
+Nobody is seen. Everyone is traced.
 
 NEW TO THE GAME?
   The game opens a "How to play" guide the first time you start it. You can open it
   again any time from the main menu, the lobby, or Esc during a match. The first
   minute of every match also shows short tips (turn them off in the Esc menu).
 
-WHAT THIS BUILD IS
+WHAT IT IS
   Host and join LAN games and hunt each other's ECHOES. The host picks the map in
   the lobby:
     - Ruins Courtyard: open ruins with a raised centre.
@@ -69,8 +70,6 @@ WHAT THIS BUILD IS
   deaths add up. A short break between rounds shows who won it.
   During a match the top right shows your place, your points and who leads. Hold Tab
   for the full scoreboard (round wins too, in a multi-round match).
-  The host can tick "Debug: show players' live positions" in the lobby to see
-  everyone as solid characters while testing the connection.
 
 PRACTICE VS BOTS (single player)
   Press "Practice vs bots" on the main menu. Pick 1 to 7 bots and Easy, Normal or Hard
@@ -83,7 +82,9 @@ INSTALL
   1. Extract the whole ZIP to a folder (do not run the game from inside the ZIP).
   2. Double-click AFTERTRACE.exe. No installer or extra downloads are needed.
      Requires Windows 10 or 11 (64-bit) and a DirectX 11 graphics card.
-  Everyone must use the SAME build. The build number is on the main menu.
+  3. Windows may say "Windows protected your PC", because the game is not signed with a
+     paid certificate. Press "More info", then "Run anyway".
+  Everyone must use the SAME build. The version is on the main menu.
 
 HOST A GAME
   1. Type your name and press "Host game".
@@ -114,14 +115,15 @@ CONTROLS
   Tab (hold)       scoreboard                 Esc menu: "Reduce flashes" option
   (These are the default keys: change any of them in Settings > Keys.)
   F3               echo tuning panel (host can change values live; others see them)
-  F12              save a screenshot next to the exe
+  F12              save a screenshot (Settings > Open settings folder)
 
 SETTINGS (main menu, lobby, or Esc during a match)
   Mouse & view: mouse sensitivity, invert Y, field of view (70-120).
   Display: borderless fullscreen or a window size, VSync, menu and HUD size.
   Audio: master and effects volume, with a test sound.
   Keys: click an action and press the new key or mouse button (mouse 4 / 5 work too).
-  Everything is saved in user.cfg next to the game.
+  "Open settings folder" shows where settings, the log and screenshots are kept:
+  %LOCALAPPDATA%\AFTERTRACE. Delete user.cfg there to start fresh.
 
 TROUBLESHOOTING
   "My hits do nothing": you are probably hitting a player who just spawned (blue
@@ -137,13 +139,17 @@ TROUBLESHOOTING
     Use the normal home network, or connect PCs with cables.
   - "Different build": everyone must extract the same ZIP.
   - The game uses UDP ports 47615 (game) and 47616 (LAN discovery).
-  - If something goes wrong, send the aftertrace.log file from the game folder.
+  - If something goes wrong, leave a comment on the game's itch.io page and attach
+    aftertrace.log (Settings > Open settings folder).
 
 Movement, weapon, echo and network values can be changed in assets\config\tuning.cfg (the
 host's values are used for everyone). The host's F3 panel has "Save to tuning.cfg".
 
-CREDITS (all CC0 / public domain, by Quaternius, https://quaternius.com)
+CREDITS (art and sound are all CC0 / public domain)
+  Models by Quaternius, https://quaternius.com:
   Characters: Ultimate Modular Characters
   Animations: Universal Animation Library (plus the characters' own)
   Arenas: Ultimate Modular Ruins, Modular SciFi MegaKit, Cyberpunk Game Kit
   Weapons: Modular Sci-Fi Guns
+  Sounds by Kenney, https://kenney.nl: Sci-Fi, Impact, Interface Sounds, Digital Audio
+  Libraries: ENet and Dear ImGui (MIT licences in the licenses folder)

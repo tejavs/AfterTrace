@@ -1,5 +1,5 @@
 #pragma once
-// Player preferences from the Settings menu (saved in user.cfg next to the exe): mouse and view,
+// Player preferences from the Settings menu (saved in %LOCALAPPDATA%\AFTERTRACE\user.cfg): mouse and view,
 // display, audio volumes and key bindings. Gameplay balance stays in assets/config/tuning.cfg.
 #include "core/Config.h"
 

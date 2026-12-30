@@ -52,6 +52,8 @@ struct LaunchOptions {
     float matchSeconds = -1;   // testing: match length in seconds (-1 = the lobby choice)
     bool practice = false;     // start a practice session (single player against bots)
     int rounds = 0;            // host: rounds per match (0 = the lobby choice)
+    bool credits = false;      // testing: open the Credits page
+    bool promo = false;        // store screenshots: no status line, hints or tips
     bool mute = false;         // no sound (several copies on one PC)
     bool mapView = false;      // testing: open the lobby in "View map"
     int settingsTab = -1;      // testing: open Settings at this tab (0 mouse, 1 display, 2 audio, 3 keys)
@@ -63,6 +65,7 @@ struct LaunchOptions {
 class App {
 public:
     bool init(Config* config, Renderer* renderer, Window* window, Input* input, const std::wstring& baseDir,
+              const std::wstring& userDir,
               const LaunchOptions& options);
     void shutdown();
 
@@ -108,7 +111,8 @@ private:
     Renderer* renderer_ = nullptr;
     Window* window_ = nullptr;
     Input* input_ = nullptr;
-    std::wstring baseDir_;
+    std::wstring baseDir_;  // the exe and assets
+    std::wstring userDir_;  // settings, logs, screenshots
     LaunchOptions options_;
 
     net::NetSystem net_;
@@ -210,6 +214,8 @@ private:
     // Settings menu
     GameSettings settings_;
     bool settingsOpen_ = false;
+    bool creditsOpen_ = false;
+    void drawCredits();
     int settingsTab_ = -1;   // tab to select once (-1 = leave as is)
     int rebinding_ = -1;      // action waiting for a key (-1 = none)
     bool styleDirty_ = false; // UI scale changed: rebuild the style before the next frame

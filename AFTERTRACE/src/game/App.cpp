@@ -2,6 +2,7 @@
 #include "asset/Obj.h"
 #include "core/Log.h"
 
+#include <shellapi.h>
 #include <imgui.h>
 #include <DirectXMath.h>
 #include <imgui_impl_dx11.h>
@@ -82,12 +83,13 @@ void heading(ImFont* font, const char* text) {
 // ============================================================================ setup
 
 bool App::init(Config* config, Renderer* renderer, Window* window, Input* input, const std::wstring& baseDir,
-               const LaunchOptions& options) {
+               const std::wstring& userDir, const LaunchOptions& options) {
     config_ = config;
     renderer_ = renderer;
     window_ = window;
     input_ = input;
     baseDir_ = baseDir;
+    userDir_ = userDir;
     options_ = options;
     debugShowPlayers_ = options.debugPlayers;
 
@@ -129,12 +131,13 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
     });
 
     // First launch: open the guide (not for scripted test runs).
+    creditsOpen_ = options_.credits;
     if (options_.settingsTab >= 0) {
         settingsOpen_ = true;
         settingsTab_ = options_.settingsTab;
     }
     if (options_.howToPage >= 0) howTo_.open(options_.howToPage);
-    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty() && options_.settingsTab < 0)
+    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty() && options_.settingsTab < 0 && !options_.credits)
         howTo_.open();
     if (options_.host || options_.practice) hostGame(options_.practice);
     else if (!options_.join.empty()) joinGame(options_.join);
@@ -212,7 +215,7 @@ std::wstring App::mapPath(const std::string& file) const {
 
 void App::loadUserSettings() {
     Config user;
-    user.load(baseDir_ + L"user.cfg");
+    user.load(userDir_ + L"user.cfg");
     std::string fallback = "Player" + std::to_string(100 + GetTickCount() % 900);
     snprintf(nameBuf_, sizeof(nameBuf_), "%s", user.getString("player.name", fallback).c_str());
     snprintf(addressBuf_, sizeof(addressBuf_), "%s", user.getString("join.last_address", "").c_str());
@@ -234,7 +237,7 @@ void App::loadUserSettings() {
 }
 
 void App::saveUserSettings() {
-    std::ofstream out(baseDir_ + L"user.cfg");
+    std::ofstream out(userDir_ + L"user.cfg");
     out << "# AFTERTRACE player settings (written by the game)\n";
     out << "player.name = " << net::sanitizeName(nameBuf_, "Player") << "\n";
     out << "join.last_address = " << addressBuf_ << "\n";
@@ -1415,7 +1418,7 @@ void App::render(float alpha, float timeSeconds) {
 
 void App::drawUI() {
     switch (screen_) {
-    case Screen::MainMenu: settingsOpen_ ? drawSettings() : drawMainMenu(); break;
+    case Screen::MainMenu: settingsOpen_ ? drawSettings() : creditsOpen_ ? drawCredits() : drawMainMenu(); break;
     case Screen::Join: drawJoin(); break;
     case Screen::Connecting: drawConnecting(); break;
     case Screen::Lobby: settingsOpen_ ? drawSettings() : mapView_ ? drawMapView() : drawLobby(); break;
@@ -1441,9 +1444,10 @@ void App::drawUI() {
 
 void App::drawMainMenu() {
     const float s = uiScale_;
-    if (beginPanel("##main", 460 * s, 600 * s)) {
+    if (beginPanel("##main", 460 * s, 650 * s)) {
         heading(titleFont_, "AFTERTRACE");
-        ImGui::TextColored(kMuted, "Invisible opponents. Delayed echoes.");
+        ImGui::TextColored(kAccent, "ECHOES OF THE UNSEEN");
+        ImGui::TextColored(kMuted, "Nobody is seen. Everyone is traced.");
         ImGui::Spacing();
         ImGui::Separator();
         ImGui::Spacing();
@@ -1460,10 +1464,36 @@ void App::drawMainMenu() {
             screen_ = Screen::Join;
         }
         if (bigButton("Settings", w)) settingsOpen_ = true;
-        if (bigButton("How to play", w)) howTo_.open();
+        const float half = (w - ImGui::GetStyle().ItemSpacing.x) * 0.5f;
+        if (bigButton("How to play", half)) howTo_.open();
+        ImGui::SameLine();
+        if (bigButton("Credits", half)) creditsOpen_ = true;
         if (bigButton("Quit", w)) quit_ = true;
         ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetTextLineHeightWithSpacing() - 16 * s);
-        ImGui::TextColored(kMuted, "Build %s", AT_VERSION_STRING);
+        ImGui::TextColored(kMuted, "Version %s", AT_VERSION_STRING);
+    }
+    ImGui::End();
+}
+
+void App::drawCredits() {
+    const float s = uiScale_;
+    if (beginPanel("##credits", 640 * s, 520 * s)) {
+        heading(titleFont_, "Credits");
+        ImGui::TextColored(kMuted, "Aftertrace: Echoes of the Unseen is built with these generous free works.");
+        ImGui::Spacing();
+        auto entry = [](const char* who, const char* what) {
+            ImGui::TextColored(kAccent, "%s", who);
+            ImGui::TextWrapped("%s", what);
+            ImGui::Spacing();
+        };
+        entry("Quaternius  -  quaternius.com",
+              "Characters, animations, weapons and every arena's building pieces (public domain, CC0).");
+        entry("Kenney  -  kenney.nl", "Sound effects (public domain, CC0).");
+        entry("ENet, by Lee Salzman", "Networking library (MIT licence).");
+        entry("Dear ImGui, by Omar Cornut and contributors", "Menus and HUD library (MIT licence).");
+        ImGui::TextColored(kMuted, "Full licences are in the game's licenses and assets folders.");
+        ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
+        if (bigButton("Back", 180 * s) || ImGui::IsKeyPressed(ImGuiKey_Escape)) creditsOpen_ = false;
     }
     ImGui::End();
 }
@@ -1751,7 +1781,8 @@ void App::drawLobby() {
                                                  "takes the match. Ties go to sudden death."
                                                : "Most points wins; a tie goes to sudden death.");
             }
-            ImGui::Checkbox("Debug: show players' live positions (testing only)", &debugShowPlayers_);
+            if (options_.debugPlayers)  // developers only: it shows the invisible players
+                ImGui::Checkbox("Debug: show players' live positions (testing only)", &debugShowPlayers_);
 
             ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
             const bool ready = host_->allClientsReady();
@@ -1803,7 +1834,7 @@ void App::drawHud() {
     if (!hud_.alive()) return;
 
     // Tips for the first seconds of a match.
-    if (const char* tip = matchTips_ && !pauseOpen_ ? matchTip(matchSeconds()) : nullptr) {
+    if (const char* tip = matchTips_ && !pauseOpen_ && !options_.promo ? matchTip(matchSeconds()) : nullptr) {
         const float fs = ImGui::GetFontSize() * 1.1f;
         const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, tip);
         // below the clock (sudden death and multi-round matches put more text there)
@@ -1831,18 +1862,17 @@ void App::drawHud() {
     // Status line
     char status[160];
     if (host_)
-        snprintf(status, sizeof(status), "HOST  |  %d players  |  %s", host_->playerCount(),
-                 local_.state().grounded ? "ground" : "air");
+        snprintf(status, sizeof(status), "%s  |  %d players", host_->practice() ? "Practice" : "Hosting", host_->playerCount());
     else
-        snprintf(status, sizeof(status), "%s  |  ping %u ms  |  corrections %u",
-                 client_ ? client_->lobby().sessionName.c_str() : "", client_ ? client_->rttMs() : 0,
-                 local_.corrections());
+        snprintf(status, sizeof(status), "%s  |  ping %u ms", client_ ? client_->lobby().sessionName.c_str() : "",
+                 client_ ? client_->rttMs() : 0);
+    if (options_.promo) status[0] = 0;
     dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s), IM_COL32(200, 230, 255, 220), status);
     if (matchDebugPlayers_)
         dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s + ImGui::GetFontSize() * 1.3f),
                     IM_COL32(255, 120, 220, 230), "DEBUG: live player positions visible");
 
-    if (!input_->captured() && !pauseOpen_) {
+    if (!input_->captured() && !pauseOpen_ && !options_.promo) {
         const char* hint = "Click to play  -  Esc for menu";
         ImVec2 size = ImGui::CalcTextSize(hint);
         dl->AddText(ImVec2(c.x - size.x * 0.5f, c.y + 60 * s), IM_COL32(255, 255, 255, 230), hint);
@@ -2148,7 +2178,10 @@ void App::drawSettings() {
             saveUserSettings();
         }
         ImGui::SameLine();
-        ImGui::TextColored(kMuted, "Saved automatically in user.cfg next to the game.");
+        if (bigButton("Open settings folder", 220 * s))
+            ShellExecuteW(nullptr, L"open", userDir_.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+        ImGui::SameLine();
+        ImGui::TextColored(kMuted, "Settings, log and screenshots are saved there.");
     }
     ImGui::End();
 }

@@ -233,4 +233,13 @@ AFTERTRACE.exe --how-to-play 2                       # open the guide at page 3
 ```
 Each named copy writes its own log (`aftertrace_<name>.log`).
 
-A log is written to `aftertrace.log` next to the exe.
+AFTERTRACE.exe --portable ...   keeps settings, log and screenshots next to the exe; --promo hides hints and the
+status line; --record <folder> <n> saves frames for a GIF (from --shot-at-match on).
+
+Settings (`user.cfg`), `aftertrace.log` and screenshots are kept in `%LOCALAPPDATA%\AFTERTRACE` (`userDir`). A
+`user.cfg` next to the exe (versions before 1.0.0) is copied there on first launch.
+
+## Release on itch.io (1.0.0)
+Public name: **Aftertrace: Echoes of the Unseen**. The version comes from `project(... VERSION x.y.z)` in
+`CMakeLists.txt`; players need the same one to join each other. `docs/itch/` holds the page text (`PAGE.md`), cover,
+screenshots and GIF. After packaging, `tools\itch.ps1 -User <itch name>` uploads the ZIP's contents with butler.

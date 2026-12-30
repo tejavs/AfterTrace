@@ -126,7 +126,7 @@ void HostServer::setLobbyMapName(const std::string& name) {
 }
 
 void HostServer::rebuildLobby() {
-    lobby_.sessionName = players_.empty() ? "AFTERTRACE" : players_.front().name + "'s game";
+    lobby_.sessionName = players_.empty() ? "Aftertrace" : players_.front().name + "'s game";
     if (!lobbyMapName_.empty()) lobby_.mapName = lobbyMapName_;
     else lobby_.mapName = map_.name.empty() ? "Test Arena" : map_.name;
     lobby_.maxPlayers = static_cast<uint8_t>(settings_.maxPlayers);

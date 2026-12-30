@@ -13,6 +13,9 @@
 //   --clone-at <s>           use Phantom Clone s seconds into the match
 //   --grenade-at <s>         throw a Snare Grenade s seconds into the match (if carrying one)
 //   --weapons <a> <b>        weapons 0..2 (Pulse Pistol, Scatter Blaster, Rail Shooter)
+//   --portable               keep settings, logs and screenshots next to the exe (testing)
+//   --record <folder> <n>    save n frames at 15 per second from --shot-at-match on, then exit (page GIF)
+//   --promo                  hide the status line, hints and tips (store screenshots)
 //   --debug-players          host: show live player positions (testing only)
 //   --screenshot <file.png>  save a frame and exit (after --frames n, default 30)
 //   --shot-at-match <s>      ...or once the match has run this many seconds
@@ -76,6 +79,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     LaunchOptions options;
     std::wstring autoScreenshot;
     int screenshotFrame = 30;
+    bool portable = false;
+    std::wstring recordDir;
+    int recordFrames = 0;
     float screenshotMatchSeconds = -1;  // if set: take the screenshot this long after the match starts
     {
         int argc = 0;
@@ -109,6 +115,13 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 options.loadoutA = _wtoi(argv[++i]);
                 options.loadoutB = _wtoi(argv[++i]);
             }
+            else if (a == L"--portable") portable = true;
+            else if (a == L"--credits") options.credits = true;
+            else if (a == L"--record" && i + 2 < argc) {
+                recordDir = argv[++i];
+                recordFrames = _wtoi(argv[++i]);
+            }
+            else if (a == L"--promo") options.promo = true;
             else if (a == L"--debug-players") options.debugPlayers = true;
             else if (a == L"--shot-at-match" && hasNext) screenshotMatchSeconds = static_cast<float>(_wtof(argv[++i]));
             else if (a == L"--look-yaw" && hasNext) options.lookYawDeg = static_cast<float>(_wtof(argv[++i]));
@@ -124,10 +137,14 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     }
 
     const std::wstring base = exeDir();
+    const std::wstring user = portable ? base : userDir();
+    if (!portable) {  // versions before 1.0.0 kept the settings next to the exe
+        CopyFileW((base + L"user.cfg").c_str(), (user + L"user.cfg").c_str(), TRUE);
+    }
     // Several copies may run from one folder while testing: give each its own log.
     std::wstring logName = L"aftertrace.log";
     if (!options.name.empty()) logName = L"aftertrace_" + std::wstring(options.name.begin(), options.name.end()) + L".log";
-    logInit(base + logName);
+    logInit(user + logName);
     logf("AFTERTRACE %s starting", AT_VERSION_STRING);
 
     Config config;
@@ -136,7 +153,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     Input input;
     Window window;
     wchar_t title[160];
-    swprintf(title, std::size(title), L"AFTERTRACE %hs", AT_VERSION_STRING);
+    swprintf(title, std::size(title), L"%ls  %hs", kGameTitle, AT_VERSION_STRING);
     if (!window.create(title, config.getInt("render.width", 1600), config.getInt("render.height", 900), &input))
         return fail(L"Could not create the game window.");
 
@@ -145,7 +162,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         return fail(L"Could not start Direct3D 11. Check that your graphics drivers are up to date.");
 
     App app;
-    if (!app.init(&config, &renderer, &window, &input, base, options))
+    if (!app.init(&config, &renderer, &window, &input, base, user, options))
         return fail(L"Could not load game data. Make sure the 'assets' folder is next to AFTERTRACE.exe.");
 
     timeBeginPeriod(1);
@@ -155,6 +172,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     double fpsTimer = 0;
     int fpsFrames = 0;
     int frameCount = 0;
+    int recordedCount = 0;
 
     while (window.pumpMessages() && !app.quitRequested()) {
         const double tickRate = std::clamp(config.getFloat("sim.tick_rate", 60.0f), 10.0f, 240.0f);
@@ -185,14 +203,21 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
                 wchar_t name[64];
                 swprintf(name, std::size(name), L"screenshot_%04d%02d%02d_%02d%02d%02d.png", t.wYear, t.wMonth,
                          t.wDay, t.wHour, t.wMinute, t.wSecond);
-                renderer.saveScreenshot(base + name);
+                renderer.saveScreenshot(user + name);
             }
             const bool autoShotNow =
                 !autoScreenshot.empty() && (screenshotMatchSeconds >= 0 ? app.matchSeconds() >= screenshotMatchSeconds
                                                                          : frameCount == screenshotFrame);
             if (autoShotNow) renderer.saveScreenshot(autoScreenshot);
+            bool recorded = false;
+            if (!recordDir.empty() && app.matchSeconds() >= screenshotMatchSeconds + recordedCount / 15.0f) {
+                wchar_t frame[32];
+                swprintf(frame, std::size(frame), L"\\f%04d.png", recordedCount);
+                renderer.saveScreenshot(recordDir + frame);
+                recorded = ++recordedCount >= recordFrames;
+            }
             renderer.endFrame();
-            if (autoShotNow) break;
+            if (autoShotNow || recorded) break;
         } else {
             Sleep(10);
         }
@@ -201,7 +226,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
         ++fpsFrames;
         fpsTimer += frameTime;
         if (fpsTimer >= 0.5) {
-            swprintf(title, std::size(title), L"AFTERTRACE %hs  |  %d FPS", AT_VERSION_STRING,
+            swprintf(title, std::size(title), L"%ls  %hs  |  %d FPS", kGameTitle, AT_VERSION_STRING,
                      static_cast<int>(fpsFrames / fpsTimer + 0.5));
             window.setTitle(title);
             fpsFrames = 0;

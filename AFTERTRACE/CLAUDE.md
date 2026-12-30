@@ -4,15 +4,16 @@ Engine-free C++ LAN party FPS for Windows, built to the GDD v1.1 developer spec.
 You only see **echoes**: hologram afterimages of where other players were about 2 s ago (moving, jumping,
 shooting, getting hit). Read `README.md` for the technical design and `docs/ROADMAP.md` for milestones.
 
-## Current state (2026-12-20)
-- **Version:** 0.1.0-m9. Milestones M0–M9 done (M9: sound in `src/audio/`, background map loading, test report,
+## Current state (2026-12-30)
+- **Version:** 1.0.0, public name "Aftertrace: Echoes of the Unseen", being released on itch.io (page text and images
+  in `docs/itch/`, upload with `tools/itch.ps1`). A CrazyGames version is wanted later; it is not planned yet. Milestones M0–M9 done (M9: sound in `src/audio/`, background map loading, test report,
   handoff ZIP; M8: optional rounds, live standing + scoreboard, Settings menu
   with mouse/view/display/audio/key bindings in `src/game/Settings.*`), plus extras m7.1 (guide, countdown/timer/sudden death/
   results/rematch), m7.2 (Station Core and Neon Rooftops maps), m7.3 (Snare Grenade pick-ups),
   m7.4 (own echoes hidden; stronger hit feedback with damage numbers, HEADSHOT, ELIMINATED),
   m7.5 (an eliminated player's real body stays `combat.corpse_seconds` = 3 s, then dissolves),
   m7.6 (bots: Practice vs bots from the main menu, or bots in a LAN lobby; `src/net/Bot.*`, `bot.*` tuning).
-- **Build:** `dist\AFTERTRACE-0.1.0-m9-win64.zip` is the only build kept (the user does not want the handoff ZIP there).
+- **Build:** `dist\AFTERTRACE-1.0.0-win64.zip` is the only build kept (the user does not want the handoff ZIP there).
 - **Tests:** `ctest --test-dir build -C Release`: sim 91/91, net 155/155, asset 45/45.
 - **Next:** no milestone is planned after M9. Act on playtest feedback; the two-PC checklist is in
   `docs/TEST_REPORT.md`. Assists stay in code, 0 points and hidden, for a later team mode.
@@ -29,7 +30,7 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
   library and art pack, with its licence, in `docs/DEPENDENCIES.md`.
 - The user starts milestones explicitly ("Start M<n>"). Don't begin one unasked.
 - Keep only the latest build in `dist`: delete older ZIPs and folders after packaging.
-- Bump `AT_MILESTONE` in `CMakeLists.txt` whenever the network format changes
+- Raise the project `VERSION` in `CMakeLists.txt` whenever the network format changes
   (`src/net/Protocol.*` or anything serialised). Builds refuse a version mismatch.
 - Art only from CC0 sites: quaternius.com, ambientcg.com, polyhaven.com, kenney.nl. Downloading needs
   the user's explicit OK. Prefer packs the user downloaded themselves. Raw packs go in `art_src/`
@@ -53,7 +54,9 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
   match flow 3000000. The Bots section uses its own hosts (ports +10) and runs last.
 
 ## Running and screenshots
-Launch from `build/Release` (`AFTERTRACE.exe`). Logs go to `build/Release/aftertrace_<name>.log`.
+Launch from `build/Release` (`AFTERTRACE.exe`), always with `--portable` (else it uses the user's own settings in
+`%LOCALAPPDATA%\AFTERTRACE`) and `--mute`. Logs then go to `build/Release/aftertrace_<name>.log`.
+- Store shots: `--promo` (no hints or status line), `--record <folder> <n>`, `--credits`.
 - Host: `--name Hosty --host --autostart N --map <file>.map --screenshot <png> --shot-at-match <s>`.
 - Client: `--name X --join 127.0.0.1 --ready`.
 - Practice: `--practice --bots N --bot-skill 0|1|2 --autostart N+1` (also `--host --bots N`).
