@@ -1,20 +1,19 @@
 #include "game/App.h"
 #include "asset/Obj.h"
+#include "core/Build.h"
 #include "core/Log.h"
+#include "core/Paths.h"
+#include "platform/Ui.h"
 
-#include <shellapi.h>
 #include <imgui.h>
 #include <DirectXMath.h>
-#include <imgui_impl_dx11.h>
-#include <imgui_impl_win32.h>
 
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <ctime>
 #include <fstream>
 #include <iterator>
-
-extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND hWnd, UINT msg, WPARAM wParam, LPARAM lParam);
 
 namespace at {
 
@@ -24,16 +23,6 @@ using DirectX::XMFLOAT4;
 namespace {
 
 constexpr float kPi = 3.14159265f;
-
-std::string toUtf8(const std::wstring& w) {
-    if (w.empty()) return {};
-    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), nullptr, 0, nullptr, nullptr);
-    std::string s(n, '\0');
-    WideCharToMultiByte(CP_UTF8, 0, w.c_str(), static_cast<int>(w.size()), s.data(), n, nullptr, nullptr);
-    return s;
-}
-
-bool fileExists(const std::wstring& path) { return GetFileAttributesW(path.c_str()) != INVALID_FILE_ATTRIBUTES; }
 
 // Neon-on-navy palette shared by all screens.
 const ImVec4 kAccent(0.20f, 0.85f, 1.00f, 1.0f);
@@ -126,9 +115,6 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
         MapData m;
         if (loadMap(mapPath(file), m)) scenes_.prepare(*renderer_, m);
     }
-    window_->setMessageHook([](HWND h, UINT m, WPARAM w, LPARAM l) {
-        return ImGui_ImplWin32_WndProcHandler(h, m, w, l) != 0;
-    });
 
     // First launch: open the guide (not for scripted test runs).
     creditsOpen_ = options_.credits;
@@ -137,7 +123,7 @@ bool App::init(Config* config, Renderer* renderer, Window* window, Input* input,
         settingsTab_ = options_.settingsTab;
     }
     if (options_.howToPage >= 0) howTo_.open(options_.howToPage);
-    else if (!tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty() && options_.settingsTab < 0 && !options_.credits)
+    else if (!kWebVersion && !tutorialSeen_ && !options_.host && !options_.practice && options_.join.empty() && options_.settingsTab < 0 && !options_.credits)
         howTo_.open();
     if (options_.host || options_.practice) hostGame(options_.practice);
     else if (!options_.join.empty()) joinGame(options_.join);
@@ -149,9 +135,7 @@ void App::shutdown() {
     scenes_.waitAll();
     audio_.shutdown();
     browser_.stop();
-    window_->setMessageHook(nullptr);
-    ImGui_ImplDX11_Shutdown();
-    ImGui_ImplWin32_Shutdown();
+    uiShutdown(*window_);
     ImGui::DestroyContext();
 }
 
@@ -160,21 +144,8 @@ void App::setupImGui() {
     ImGui::CreateContext();
     ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;  // no imgui.ini next to the exe
-    ImGui_ImplWin32_Init(window_->hwnd());
-    ImGui_ImplDX11_Init(renderer_->device(), renderer_->context());
-
-    dpiScale_ = std::max(1.0f, ImGui_ImplWin32_GetDpiScaleForHwnd(window_->hwnd()));
-    wchar_t winDir[MAX_PATH] = {};
-    GetWindowsDirectoryW(winDir, MAX_PATH);
-    std::wstring fonts = std::wstring(winDir) + L"\\Fonts\\";
-    ImFont* body = nullptr;
-    if (fileExists(fonts + L"segoeui.ttf"))
-        body = io.Fonts->AddFontFromFileTTF(toUtf8(fonts + L"segoeui.ttf").c_str(), 20.0f);
-    if (!body) body = io.Fonts->AddFontDefault();
-    titleFont_ = fileExists(fonts + L"segoeuib.ttf")
-                     ? io.Fonts->AddFontFromFileTTF(toUtf8(fonts + L"segoeuib.ttf").c_str(), 44.0f)
-                     : body;
-
+    titleFont_ = uiInit(*window_, *renderer_).title;
+    dpiScale_ = uiDpiScale(*window_);
     applyStyle();
 }
 
@@ -233,11 +204,21 @@ void App::loadUserSettings() {
     if (matchRounds_ != 3 && matchRounds_ != 5) matchRounds_ = 1;
     lanBots_ = std::clamp(user.getInt("bots.lan", 0), 0, net::kMaxPlayers - 1);
     practiceBots_ = std::clamp(user.getInt("bots.practice", 3), 1, net::kMaxPlayers - 1);
-    botSkill_ = std::clamp(user.getInt("bots.skill", 1), 0, 2);
+    botSkill_ = std::clamp(user.getInt("bots.skill", kWebVersion ? 0 : 1), 0, 2);
+    if (kWebVersion) {
+        matchMinutes_ = std::clamp(user.getInt("match.minutes", 5), 1, 30);
+        trained_ = user.getInt("web.trained", 0) != 0;
+        progress_.set(user.getInt("web.xp", 0), user.getInt("web.last_day", 0));
+        personalColor_ = std::clamp(user.getInt("web.color", 0), 0, 7);
+        lastMap_ = user.getString("web.map", "");
+        if (user.getString("player.outfit", "").empty()) outfit_ = 3;
+        if (!progress_.outfitUnlocked(outfit_)) outfit_ = 3;
+        if (!progress_.colorUnlocked(personalColor_)) personalColor_ = 0;
+    }
 }
 
 void App::saveUserSettings() {
-    std::ofstream out(userDir_ + L"user.cfg");
+    std::ofstream out(filePath(userDir_ + L"user.cfg"));
     out << "# AFTERTRACE player settings (written by the game)\n";
     out << "player.name = " << net::sanitizeName(nameBuf_, "Player") << "\n";
     out << "join.last_address = " << addressBuf_ << "\n";
@@ -253,6 +234,15 @@ void App::saveUserSettings() {
     out << "bots.lan = " << lanBots_ << "\n";
     out << "bots.practice = " << practiceBots_ << "\n";
     out << "bots.skill = " << botSkill_ << "\n";
+    if (kWebVersion) {
+        out << "web.trained = " << (trained_ ? 1 : 0) << "\n";
+        out << "web.xp = " << progress_.xp() << "\n";
+        out << "web.last_day = " << progress_.lastDay() << "\n";
+        out << "web.color = " << personalColor_ << "\n";
+        if (!lastMap_.empty()) out << "web.map = " << lastMap_ << "\n";
+    }
+    out.close();
+    keepUserFiles();
 }
 
 // ============================================================================ sessions
@@ -261,6 +251,10 @@ void App::applyBots() {
     if (!host_) return;
     const int count = host_->practice() ? practiceBots_ : lanBots_;
     const auto skill = static_cast<net::BotSkill>(std::clamp(botSkill_, 0, 2));
+    std::vector<uint8_t> here;  // browser version: some characters may still be downloading
+    for (int i = 0; i < kOutfitCount; ++i)
+        if (chars_.outfitLoaded(i)) here.push_back(static_cast<uint8_t>(i));
+    host_->setBotOutfits(kWebVersion ? here : std::vector<uint8_t>{});
     host_->setBots(count, skill, net::BotParams::fromConfig(*config_, skill), kOutfitCount);
 }
 
@@ -270,7 +264,7 @@ void App::listMapChoices() {
     mapChoice_ = 0;
     lobbyMapName_.clear();
     mapView_ = options_.mapView;
-    const std::string wanted = options_.map.empty() ? config_->getString("map.default", "ruins_courtyard.map") : options_.map;
+    const std::string wanted = !options_.map.empty() ? options_.map : !lastMap_.empty() ? lastMap_ : config_->getString("map.default", "ruins_courtyard.map");
     for (const std::string& file : listMaps(baseDir_ + L"assets\\maps\\")) {
         MapData m;
         if (!loadMap(mapPath(file), m)) continue;
@@ -343,6 +337,7 @@ void App::leaveSession(const std::string& error) {
     if (client_) client_->disconnect();
     client_.reset();
     screen_ = Screen::MainMenu;
+    training_.stop();
     if (!error.empty()) errorText_ = error;
 }
 
@@ -384,6 +379,8 @@ void App::beginMatch(const net::MatchStart& start) {
     replay_ = {};
     hud_.reset(start.combat, host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0));
     hud_.setReduceFlashes(reduceFlashes_);
+    if (kWebVersion) hud_.setPersonalColor(playerColor(static_cast<uint8_t>(personalColor_)));
+    matchXp_ = 0;
     haveClock_ = false;
     pauseOpen_ = false;
     matchTicks_ = 0;
@@ -404,6 +401,10 @@ void App::hostStartMatch() {
     rules.rounds = static_cast<uint8_t>(rules.duration > 0 ? matchRounds_ : 1);
     if (options_.rounds > 0) rules.rounds = static_cast<uint8_t>(std::clamp(options_.rounds, 1, 9));
     rules.roundBreak = config_->getFloat("match.round_break_seconds", 5.0f);
+    if (training_.on()) {
+        rules = {};  // no clock, no countdown
+        file = config_->getString("map.default", "ruins_courtyard.map");
+    }
     host_->setMatchRules(rules);
     std::string error;
     host_->setTestGrenades(options_.testGrenades);
@@ -439,6 +440,9 @@ void App::setCaptured(bool captured) {
 
 void App::frame() {
     const double now = net::nowSeconds();
+
+    // Browser version: characters that arrived later load one at a time, outside matches.
+    if (charactersDue_ && screen_ != Screen::Match) charactersDue_ = chars_.loadArrived(*renderer_, baseDir_ + L"assets\\models\\characters\\");
 
     // Networking
     if (host_) {
@@ -505,7 +509,7 @@ void App::frame() {
             // The guide and the settings handle Esc themselves (close, back to the pause menu).
         } else if (showResults_) {
             if (input_->captured()) setCaptured(false);  // the results screen needs the mouse
-        } else if (input_->pressed(VK_ESCAPE)) {
+        } else if (input_->pressed(VK_ESCAPE) || (kWebVersion && input_->pressed('P'))) {
             if (pauseOpen_) {
                 pauseOpen_ = false;
                 setCaptured(true);
@@ -605,6 +609,13 @@ void App::tick(float dt) {
         if (host_->takeLocalResult(result_)) {
             showResults_ = true;
             pauseOpen_ = false;
+            if (kWebVersion) {
+                int earned = 0;
+                const int today = static_cast<int>(std::time(nullptr) / 86400);
+                addNews(progress_.finishMatch(result_.winner == net::HostServer::kLocalId, today, earned));
+                matchXp_ += earned;
+                saveUserSettings();
+            }
         }
         hud_.setStatus(snap.health, snap.spawnProtected, snap.respawnTicks, snap.self.alive);
         applyGrenadeState(snap, net::nowSeconds(), dt);
@@ -659,6 +670,7 @@ void App::tick(float dt) {
         }
     }
     updateSounds(dt);
+    if (training_.on()) updateTraining(dt);
 }
 
 // ============================================================================ sound
@@ -722,6 +734,8 @@ void App::updateSounds(float dt) {
 }
 
 void App::playHit(const net::HitConfirm& h) {
+    if (h.flags & 3) trainingHit_ = true;
+    if (h.flags & 2) trainingKill_ = true;
     if (h.flags & 2) audio_.play("kill");
     else if (h.flags & 4) audio_.play("headshot");
     else if (h.flags & 1) audio_.play("hit");
@@ -734,6 +748,11 @@ void App::playKill(const net::KillInfo& k) {
     if (k.victim == me) {
         audio_.play("death");
         return;
+    }
+    if (kWebVersion && k.killer == me && !training_.on()) {
+        addNews(progress_.add(Progress::kPerKill));
+        matchXp_ += Progress::kPerKill;
+        saveUserSettings();
     }
     const Vec3 eye = local_.state().pos + Vec3{0, 1.6f, 0};
     if (!matchWorld_.segmentBlocked(eye, k.pos + Vec3{0, 0.9f, 0})) audio_.playAt("body", k.pos);
@@ -1161,7 +1180,9 @@ int App::outfitOf(uint8_t playerId) const {
 }
 
 void App::setOutfit(int outfit) {
+    const int step = outfit < outfit_ ? -1 : 1;
     outfit_ = ((outfit % kOutfitCount) + kOutfitCount) % kOutfitCount;
+    while (kWebVersion && !progress_.outfitUnlocked(outfit_)) outfit_ = (outfit_ + step + kOutfitCount) % kOutfitCount;
     if (host_) host_->setLocalOutfit(static_cast<uint8_t>(outfit_));
     if (client_) client_->setOutfit(static_cast<uint8_t>(outfit_));
     saveUserSettings();
@@ -1329,11 +1350,32 @@ void App::render(float alpha, float timeSeconds) {
         renderer_->drawBoxes(matchMap_.boxes);
         MapScene::draw(*renderer_, matchScene_);
         fxScratch_.clear();
+        if (training_.on() && training_.showTarget() && host_)  // training only: where the target really is
+            for (const net::PlayerSnapshot& p : host_->livePositions())
+                if (p.id != net::HostServer::kLocalId) {
+                    fx::addRing(fxScratch_, p.pos, 0.6f, 0.07f, {1.0f, 1.0f, 1.0f, 0.9f});
+                }
         const uint8_t me = host_ ? net::HostServer::kLocalId : (client_ ? client_->localId() : 0);
         figures_.clear();
         xrayScratch_.clear();
         echoView_.build(fxScratch_, chars_.loaded() ? &figures_ : nullptr, cam, matchWorld_, me, serverNowTick(alpha),
                         &xrayScratch_);
+        if (training_.on() && training_.showTarget() && host_)
+            for (const net::PlayerSnapshot& p : host_->livePositions())
+                if (p.id != net::HostServer::kLocalId) {
+                    const Vec3 d = p.pos - trainingTarget_;
+                    if (lengthXZ(d) > 0.02f) trainingTargetYaw_ = std::atan2(d.x, d.z);
+                    trainingTarget_ = p.pos;
+                    EchoFigure f;
+                    f.pos = p.pos;
+                    f.yaw = trainingTargetYaw_;
+                    f.anim = CharAnim::Walk;
+                    f.animTime = timeSeconds;
+                    f.color = {1.0f, 1.0f, 1.0f, 1.0f};
+                    f.pattern = 4;
+                    f.player = p.id;
+                    figures_.push_back(f);
+                }
         audio_.setListener({cam.pos.x, cam.pos.y, cam.pos.z}, cam.yaw);
         for (const Echo& e : echoView_.takeAppeared()) playEcho(e);
         if (replay_.active) buildKillerReplay(serverNowTick(alpha), xrayScratch_, figures_);
@@ -1402,23 +1444,28 @@ void App::render(float alpha, float timeSeconds) {
         else renderMenuBackdrop(timeSeconds, cam);
     }
 
+#ifdef __EMSCRIPTEN__
+    if (const float d = uiDpiScale(*window_); d != dpiScale_) {  // the page's frame changed size
+        dpiScale_ = d;
+        styleDirty_ = true;
+    }
+#endif
     if (styleDirty_) {
         applyStyle();
         styleDirty_ = false;
     }
-    ImGui_ImplDX11_NewFrame();
-    ImGui_ImplWin32_NewFrame();
+    uiNewFrame();
     ImGui::NewFrame();
     drawUI();
     if (ImGui::IsMouseClicked(ImGuiMouseButton_Left) && ImGui::IsAnyItemHovered()) audio_.play("ui_click");
     ImGui::Render();
     renderer_->beginUI();
-    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+    uiRender();
 }
 
 void App::drawUI() {
     switch (screen_) {
-    case Screen::MainMenu: settingsOpen_ ? drawSettings() : creditsOpen_ ? drawCredits() : drawMainMenu(); break;
+    case Screen::MainMenu: settingsOpen_ ? drawSettings() : creditsOpen_ ? drawCredits() : kWebVersion ? drawWebMenu() : drawMainMenu(); break;
     case Screen::Join: drawJoin(); break;
     case Screen::Connecting: drawConnecting(); break;
     case Screen::Lobby: settingsOpen_ ? drawSettings() : mapView_ ? drawMapView() : drawLobby(); break;
@@ -1435,6 +1482,7 @@ void App::drawUI() {
                                                 IM_COL32(120, 220, 255, 255), "Loading map...");
     }
     if (echoPanelOpen_ && (screen_ == Screen::Lobby || screen_ == Screen::Match)) drawEchoPanel();
+    if (kWebVersion) drawNews();
     if (howTo_.draw(uiScale_, titleFont_) && !tutorialSeen_) {
         tutorialSeen_ = true;
         saveUserSettings();
@@ -1475,6 +1523,155 @@ void App::drawMainMenu() {
     ImGui::End();
 }
 
+// ============================================================================ browser version
+
+void App::drawLevel(float width) {
+    const Reward* next = progress_.next();
+    char text[96];
+    if (next)
+        std::snprintf(text, sizeof(text), "Level %d   next: %s", progress_.level(),
+                      next->outfit ? outfitName(next->index) : "a new colour");
+    else
+        std::snprintf(text, sizeof(text), "Level %d   everything unlocked", progress_.level());
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, kAccentDim);
+    ImGui::ProgressBar(next ? progress_.levelFraction() : 1.0f, ImVec2(width, ImGui::GetFrameHeight()), text);
+    ImGui::PopStyleColor();
+}
+
+void App::drawWebMenu() {
+    const float s = uiScale_;
+    if (beginPanel("##web", 470 * s, 500 * s)) {
+        heading(titleFont_, "AFTERTRACE");
+        ImGui::TextColored(kMuted, "Nobody is seen. Everyone is traced.");
+        ImGui::Spacing();
+        const float w = ImGui::GetContentRegionAvail().x, gap = ImGui::GetStyle().ItemSpacing.x, half = (w - gap) * 0.5f;
+        ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.05f, 0.62f, 0.80f, 1.0f));
+        ImGui::PushFont(titleFont_, 34.0f);
+        const bool play = ImGui::Button("PLAY", ImVec2(w, 96 * s));
+        ImGui::PopFont();
+        ImGui::PopStyleColor();
+        ImGui::Spacing();
+        drawLevel(w);
+        ImGui::Spacing();
+        const bool change = bigButton("Map, bots, character", w);
+        if (bigButton("Settings", half)) settingsOpen_ = true;
+        ImGui::SameLine();
+        const bool train = bigButton("Training", half);
+        if (bigButton("How to play", half)) howTo_.open();
+        ImGui::SameLine();
+        if (bigButton("Credits", half)) creditsOpen_ = true;
+        if (change) hostGame(true);
+        else if (train) startTraining();
+        else if (play || (!howTo_.isOpen() && ImGui::IsKeyPressed(ImGuiKey_Enter))) trained_ ? quickPlay() : startTraining();
+    }
+    ImGui::End();
+}
+
+void App::quickPlay() {
+    hostGame(true);
+    if (host_) hostStartMatch();
+}
+
+void App::startTraining() {
+    hostGame(true);
+    if (!host_) return;
+    net::BotParams target;
+    target.training = true;
+    host_->setBots(1, net::BotSkill::Easy, target, kOutfitCount);
+    training_.begin();
+    trainingHit_ = trainingKill_ = false;
+    hostStartMatch();
+    trainingPos_ = local_.state().pos;
+    trainingYaw_ = local_.yaw();
+}
+
+void App::endTraining() {
+    trained_ = true;
+    saveUserSettings();
+    quickPlay();  // straight on into a real match
+}
+
+void App::updateTraining(float dt) {
+    const Vec3 pos = local_.state().pos;
+    Training::Seen seen;
+    seen.moved = lengthXZ(pos - trainingPos_);
+    seen.turned = std::fabs(std::remainder(local_.yaw() - trainingYaw_, 2.0f * kPi));
+    seen.echo = echoView_.visibleCount() > 0;
+    seen.hit = trainingHit_;
+    seen.kill = trainingKill_;
+    trainingPos_ = pos;
+    trainingYaw_ = local_.yaw();
+    trainingHit_ = trainingKill_ = false;
+    const Training::Step before = training_.step();
+    training_.update(seen, dt);
+    if (training_.step() != before) audio_.play(training_.step() == Training::Step::Done ? "round_win" : "pickup");
+    if (training_.finished() || input_->pressed(VK_RETURN)) endTraining();
+}
+
+void App::drawTraining(ImDrawList* dl) {
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImFont* font = ImGui::GetFont();
+    const float s = uiScale_, fs = ImGui::GetFontSize(), cx = vp->Pos.x + vp->Size.x * 0.5f;
+    const float big = fs * 1.6f;
+    const ImVec2 a = font->CalcTextSizeA(big, FLT_MAX, 0, training_.title()), b = font->CalcTextSizeA(fs * 1.1f, FLT_MAX, 0, training_.hint());
+    const float w = std::max(a.x, b.x) + 48 * s, y = vp->Pos.y + 24 * s, h = a.y + b.y + 34 * s;
+    dl->AddRectFilled(ImVec2(cx - w * 0.5f, y), ImVec2(cx + w * 0.5f, y + h), IM_COL32(4, 10, 24, 215), 10 * s);
+    dl->AddRect(ImVec2(cx - w * 0.5f, y), ImVec2(cx + w * 0.5f, y + h), IM_COL32(60, 200, 255, 200), 10 * s, 2 * s);
+    dl->AddText(font, big, ImVec2(cx - a.x * 0.5f, y + 12 * s), IM_COL32(120, 230, 255, 255), training_.title());
+    dl->AddText(font, fs * 1.1f, ImVec2(cx - b.x * 0.5f, y + 18 * s + a.y), IM_COL32(230, 240, 255, 240), training_.hint());
+    const char* skip = "Enter: skip training";
+    dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 14 * s), IM_COL32(170, 185, 210, 220), skip);
+}
+
+void App::addNews(const std::vector<Reward>& got) {
+    static const char* const kColors[8] = {"cyan", "magenta", "orange", "lime", "yellow", "violet", "red", "white"};
+    for (const Reward& r : got)
+        news_.push_back("Level " + std::to_string(r.level) + "!  Unlocked: " +
+                        (r.outfit ? std::string(outfitName(r.index)) + " character" : std::string(kColors[r.index & 7]) + " colour"));
+    if (got.empty()) return;
+    if (news_.size() > 3) news_.erase(news_.begin(), news_.end() - 3);
+    newsAt_ = net::nowSeconds();
+    audio_.play("round_win");
+}
+
+void App::drawNews() {
+    if (news_.empty()) return;
+    const float age = static_cast<float>(net::nowSeconds() - newsAt_);
+    if (age > 5.0f) {
+        news_.clear();
+        return;
+    }
+    ImDrawList* dl = ImGui::GetForegroundDrawList();
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    const float s = uiScale_, fs = ImGui::GetFontSize() * 1.25f, alpha = std::clamp((5.0f - age) * 2.0f, 0.0f, 1.0f);
+    float y = vp->Pos.y + vp->Size.y * 0.70f;
+    for (const std::string& n : news_) {
+        const ImVec2 t = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, n.c_str());
+        const float x = vp->Pos.x + (vp->Size.x - t.x) * 0.5f;
+        dl->AddRectFilled(ImVec2(x - 18 * s, y - 8 * s), ImVec2(x + t.x + 18 * s, y + t.y + 8 * s), IM_COL32(6, 30, 24, static_cast<int>(220 * alpha)), 8 * s);
+        dl->AddText(ImGui::GetFont(), fs, ImVec2(x, y), IM_COL32(120, 255, 170, static_cast<int>(255 * alpha)), n.c_str());
+        y += t.y + 24 * s;
+    }
+}
+
+void App::setPersonalColor(int color) {
+    personalColor_ = color;
+    saveUserSettings();
+}
+
+void App::filesArrived() {
+    charactersDue_ = true;
+    if (screen_ == Screen::Match || !host_) return;  // the map list is made anew for every session
+    const std::string current = mapChoices_.empty() ? std::string() : mapChoices_[static_cast<size_t>(mapChoice_)].first;
+    const bool view = mapView_;
+    const std::string shown = lobbyMapName_;
+    listMapChoices();
+    mapView_ = view;
+    lobbyMapName_ = shown;
+    for (size_t i = 0; i < mapChoices_.size(); ++i)
+        if (mapChoices_[i].first == current) mapChoice_ = static_cast<int>(i);
+}
+
 void App::drawCredits() {
     const float s = uiScale_;
     if (beginPanel("##credits", 640 * s, 520 * s)) {
@@ -1488,7 +1685,7 @@ void App::drawCredits() {
         };
         entry("Quaternius  -  quaternius.com",
               "Characters, animations, weapons and every arena's building pieces (public domain, CC0).");
-        entry("Kenney  -  kenney.nl", "Sound effects (public domain, CC0).");
+        entry("Kenney  -  kenney.nl", kWebVersion ? "Sound effects and title font (public domain, CC0)." : "Sound effects (public domain, CC0).");
         entry("ENet, by Lee Salzman", "Networking library (MIT licence).");
         entry("Dear ImGui, by Omar Cornut and contributors", "Menus and HUD library (MIT licence).");
         ImGui::TextColored(kMuted, "Full licences are in the game's licenses and assets folders.");
@@ -1604,8 +1801,9 @@ void App::drawLobby() {
     const float s = uiScale_;
     const net::LobbyInfo& lobby = host_ ? host_->lobby() : client_->lobby();
     if (beginLobbyPanel(s)) {
-        heading(titleFont_, "Lobby");
-        ImGui::Text("%s", lobby.sessionName.c_str());
+        heading(titleFont_, kWebVersion ? "Your match" : "Lobby");
+        if (kWebVersion) drawLevel(420 * s);
+        else ImGui::Text("%s", lobby.sessionName.c_str());
         if (host_ && !mapChoices_.empty()) {
             ImGui::AlignTextToFramePadding();
             ImGui::TextColored(kMuted, "Map");
@@ -1616,6 +1814,10 @@ void App::drawLobby() {
                     if (ImGui::Selectable(mapChoices_[i].second.c_str(), static_cast<int>(i) == mapChoice_)) {
                         mapChoice_ = static_cast<int>(i);
                         host_->setLobbyMapName(mapChoices_[i].second);
+                        if (kWebVersion) {
+                            lastMap_ = mapChoices_[i].first;
+                            saveUserSettings();
+                        }
                     }
                 ImGui::EndCombo();
             }
@@ -1646,6 +1848,23 @@ void App::drawLobby() {
         ImGui::PopStyleColor();
         ImGui::SameLine();
         if (ImGui::ArrowButton("##nextOutfit", ImGuiDir_Right)) setOutfit(outfit_ + 1);
+        if (kWebVersion) {  // your colour: tracers and your name on the scoreboard
+            ImGui::SameLine();
+            ImGui::TextColored(kMuted, "  Colour");
+            for (int i = 0; i < 8; ++i) {
+                if (!progress_.colorUnlocked(i)) continue;
+                const XMFLOAT3 c = playerColor(static_cast<uint8_t>(i));
+                ImGui::SameLine();
+                ImGui::PushID(100 + i);
+                if (i == personalColor_) ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, 3.0f * s);
+                ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(1, 1, 1, 1));
+                const bool pick = ImGui::ColorButton("##color", ImVec4(c.x, c.y, c.z, 1), ImGuiColorEditFlags_NoTooltip | ImGuiColorEditFlags_NoDragDrop);
+                ImGui::PopStyleColor();
+                if (i == personalColor_) ImGui::PopStyleVar();
+                ImGui::PopID();
+                if (pick) setPersonalColor(i);
+            }
+        }
         // Weapons: two different ones, swapped in the match with 1 / 2 / Q / mouse wheel.
         for (int slot = 0; slot < 2; ++slot) {
             ImGui::AlignTextToFramePadding();
@@ -1694,7 +1913,7 @@ void App::drawLobby() {
 
         if (host_) {
             if (host_->practice()) {
-                ImGui::TextColored(kAccent, "Practice: just you and the bots. Nobody on the LAN can see or join this game.");
+                if (!kWebVersion) ImGui::TextColored(kAccent, "Practice: just you and the bots. Nobody on the LAN can see or join this game.");
                 ImGui::TextColored(kMuted, "Bots play by your rules: they only see echoes, not you.");
             } else {
                 ImGui::TextUnformatted("Friends can join from Join game, or by IP:");
@@ -1790,7 +2009,7 @@ void App::drawLobby() {
             if (bigButton("Start match", 180 * s)) hostStartMatch();
             ImGui::EndDisabled();
             ImGui::SameLine();
-            if (bigButton("End session", 150 * s)) leaveSession();
+            if (bigButton(kWebVersion ? "Back" : "End session", 150 * s)) leaveSession();
             ImGui::SameLine();
             if (bigButton("How to play", 130 * s)) howTo_.open();
             ImGui::SameLine();
@@ -1827,14 +2046,15 @@ void App::drawHud() {
     HudOptions ho;
     ho.reduceFlashes = reduceFlashes_;
     ho.uiScale = s;
-    hud_.draw(dl, vp->Pos.x, vp->Pos.y, vp->Size.x, vp->Size.y, local_.state(), local_.yaw(),
+    if (!showResults_) hud_.draw(dl, vp->Pos.x, vp->Pos.y, vp->Size.x, vp->Size.y, local_.state(), local_.yaw(),
               [this](uint8_t id) { return playerName(id); }, input_->down(settings_.key(Action::Scoreboard)) && !showResults_ && !settingsOpen_, ho);
-    drawMatchClock(dl, c, vp->Pos.y, s);
+    if (!pauseOpen_ && !settingsOpen_ && !howTo_.isOpen()) drawMatchClock(dl, c, vp->Pos.y, s);
     if (showResults_) return;
     if (!hud_.alive()) return;
 
     // Tips for the first seconds of a match.
-    if (const char* tip = matchTips_ && !pauseOpen_ && !options_.promo ? matchTip(matchSeconds()) : nullptr) {
+    if (training_.on()) drawTraining(dl);
+    if (const char* tip = matchTips_ && !pauseOpen_ && !options_.promo && !training_.on() ? matchTip(matchSeconds()) : nullptr) {
         const float fs = ImGui::GetFontSize() * 1.1f;
         const ImVec2 ts = ImGui::GetFont()->CalcTextSizeA(fs, FLT_MAX, 0, tip);
         // below the clock (sudden death and multi-round matches put more text there)
@@ -1866,7 +2086,7 @@ void App::drawHud() {
     else
         snprintf(status, sizeof(status), "%s  |  ping %u ms", client_ ? client_->lobby().sessionName.c_str() : "",
                  client_ ? client_->rttMs() : 0);
-    if (options_.promo) status[0] = 0;
+    if (options_.promo || kWebVersion) status[0] = 0;
     dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s), IM_COL32(200, 230, 255, 220), status);
     if (matchDebugPlayers_)
         dl->AddText(ImVec2(vp->Pos.x + 16 * s, vp->Pos.y + 12 * s + ImGui::GetFontSize() * 1.3f),
@@ -1902,7 +2122,9 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
     const float left = phaseEndTick_ > 0 ? std::max(0.0f, (static_cast<float>(phaseEndTick_) - now) / kTickRate) : -1.0f;
     ImFont* font = ImGui::GetFont();
     const float fs = ImGui::GetFontSize();
-    auto centred = [&](float size, float y, ImU32 col, const char* text) {
+    ImFont* digits = kWebVersion ? titleFont_ : font;
+    auto centred = [&](float size, float y, ImU32 col, const char* text, ImFont* face = nullptr) {
+        ImFont* font = face ? face : ImGui::GetFont();
         const ImVec2 ts = font->CalcTextSizeA(size, FLT_MAX, 0, text);
         dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f + 2, y + 2), IM_COL32(0, 0, 0, 160), text);
         dl->AddText(font, size, ImVec2(c.x - ts.x * 0.5f, y), col, text);
@@ -1912,7 +2134,7 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
     case net::MatchPhase::Countdown: {
         const int n = std::max(1, static_cast<int>(std::ceil(left)));
         std::snprintf(buf, sizeof(buf), "%d", n);
-        centred(fs * 5.0f, c.y - 160 * s, IM_COL32(120, 220, 255, 255), buf);
+        centred(fs * 5.0f, c.y - 160 * s, IM_COL32(120, 220, 255, 255), buf, digits);
         if (matchRules_.rounds > 1) {
             std::snprintf(buf, sizeof(buf), "Get ready - round %u of %u starts in", round_, matchRules_.rounds);
             centred(fs * 1.3f, c.y - 60 * s, IM_COL32(230, 240, 255, 230), buf);
@@ -1946,29 +2168,29 @@ void App::drawMatchClock(ImDrawList* dl, ImVec2 c, float top, float s) {
         // "GO!" for the first second after the countdown.
         const float since = matchRules_.duration > 0 && left >= 0 ? matchRules_.duration - left : 99.0f;
         if (matchRules_.countdown > 0 && since < 1.2f)
-            centred(fs * 4.0f, c.y - 150 * s, IM_COL32(120, 255, 160, static_cast<int>(255 * (1.2f - since) / 1.2f)), "GO!");
+            centred(fs * 4.0f, c.y - 150 * s, IM_COL32(120, 255, 160, static_cast<int>(255 * (1.2f - since) / 1.2f)), "GO!", digits);
         if (left < 0) return;
         const int secs = static_cast<int>(std::ceil(left));
         std::snprintf(buf, sizeof(buf), "%d:%02d", secs / 60, secs % 60);
         const ImU32 col = left < 30 ? IM_COL32(255, 200, 80, 255) : IM_COL32(230, 240, 255, 240);
-        const ImVec2 ts = font->CalcTextSizeA(fs * 1.6f, FLT_MAX, 0, buf);
+        const ImVec2 ts = digits->CalcTextSizeA(fs * 1.6f, FLT_MAX, 0, buf);
         dl->AddRectFilled(ImVec2(c.x - ts.x * 0.5f - 14 * s, top + 10 * s), ImVec2(c.x + ts.x * 0.5f + 14 * s, top + 16 * s + ts.y),
                           IM_COL32(4, 10, 24, 170), 6 * s);
-        centred(fs * 1.6f, top + 13 * s, col, buf);
+        centred(fs * 1.6f, top + 13 * s, col, buf, digits);
         if (matchRules_.rounds > 1) {
             std::snprintf(buf, sizeof(buf), "ROUND %u / %u", round_, matchRules_.rounds);
-            centred(fs * 0.9f, top + 20 * s + ts.y, IM_COL32(150, 200, 230, 220), buf);
+            centred(std::max(fs * 0.9f, 11.0f), top + 20 * s + ts.y, IM_COL32(150, 200, 230, 220), buf);
         }
         break;
     }
     case net::MatchPhase::SuddenDeath: {
         const int secs = static_cast<int>(std::ceil(std::max(0.0f, left)));
         std::snprintf(buf, sizeof(buf), "SUDDEN DEATH  %d:%02d", secs / 60, secs % 60);
-        centred(fs * 1.6f, top + 13 * s, IM_COL32(255, 90, 80, 255), buf);
+        centred(fs * 1.6f, top + 13 * s, IM_COL32(255, 90, 80, 255), buf, digits);
         centred(fs, top + 13 * s + fs * 1.8f, IM_COL32(255, 210, 200, 230), "Scores are tied - the next point wins");
         if (matchRules_.rounds > 1) {
             std::snprintf(buf, sizeof(buf), "ROUND %u / %u", round_, matchRules_.rounds);
-            centred(fs * 0.9f, top + 13 * s + fs * 3.0f, IM_COL32(150, 200, 230, 220), buf);
+            centred(std::max(fs * 0.9f, 11.0f), top + 13 * s + fs * 3.0f, IM_COL32(150, 200, 230, 220), buf);
         }
         break;
     }
@@ -2042,13 +2264,20 @@ void App::drawResults() {
             }
             ImGui::EndTable();
         }
+        if (kWebVersion) {
+            ImGui::Spacing();
+            ImGui::AlignTextToFramePadding();
+            ImGui::TextColored(kGood, "+%d XP", matchXp_);
+            ImGui::SameLine();
+            drawLevel(ImGui::GetContentRegionAvail().x);
+        }
         ImGui::SetCursorPosY(ImGui::GetWindowHeight() - ImGui::GetFrameHeight() * 1.5f - 20 * s);
         if (host_) {
-            if (bigButton("Rematch", 200 * s)) hostStartMatch();
+            if (bigButton(kWebVersion ? "Play again" : "Rematch", 200 * s)) hostStartMatch();
             ImGui::SameLine();
-            if (bigButton("Back to lobby", 200 * s)) hostReturnToLobby();
+            if (bigButton(kWebVersion ? "Change match" : "Back to lobby", 200 * s)) hostReturnToLobby();
             ImGui::SameLine();
-            if (bigButton("End session", 180 * s)) leaveSession();
+            if (bigButton(kWebVersion ? "Menu" : "End session", 180 * s)) leaveSession();
         } else {
             if (bigButton("Leave", 180 * s)) leaveSession();
             ImGui::SameLine();
@@ -2078,6 +2307,7 @@ void App::drawSettings() {
             }
             if (ImGui::BeginTabItem("Display", nullptr, settingsTab_ == 1 ? ImGuiTabItemFlags_SetSelected : 0)) {
                 ImGui::Spacing();
+                if (!kWebVersion) {  // the web site has its own fullscreen button and frame
                 if (ImGui::Checkbox("Fullscreen (borderless)", &settings_.fullscreen)) {
                     applyDisplay();
                     changed = true;
@@ -2104,6 +2334,7 @@ void App::drawSettings() {
                 if (ImGui::Checkbox("VSync (no tearing; off = lower input delay)", &settings_.vsync)) {
                     renderer_->setVsync(settings_.vsync);
                     changed = true;
+                }
                 }
                 ImGui::SetNextItemWidth(360 * s);
                 int pct = static_cast<int>(std::lround(settings_.uiScale * 100.0f));
@@ -2178,10 +2409,13 @@ void App::drawSettings() {
             saveUserSettings();
         }
         ImGui::SameLine();
-        if (bigButton("Open settings folder", 220 * s))
-            ShellExecuteW(nullptr, L"open", userDir_.c_str(), nullptr, nullptr, SW_SHOWNORMAL);
-        ImGui::SameLine();
-        ImGui::TextColored(kMuted, "Settings, log and screenshots are saved there.");
+        if (kWebVersion) {
+            ImGui::TextColored(kMuted, "Saved in this browser.");
+        } else {
+            if (bigButton("Open settings folder", 220 * s)) openFolder(userDir_.c_str());
+            ImGui::SameLine();
+            ImGui::TextColored(kMuted, "Settings, log and screenshots are saved there.");
+        }
     }
     ImGui::End();
 }
@@ -2204,8 +2438,12 @@ void App::drawPauseMenu() {
             setCaptured(true);
         }
         if (host_) {
-            if (bigButton("Back to lobby (everyone)", w)) hostReturnToLobby();
-            if (bigButton("End session", w)) leaveSession();
+            if (training_.on()) {
+                if (bigButton("Skip training", w)) endTraining();
+            } else if (bigButton(kWebVersion ? "Change match" : "Back to lobby (everyone)", w)) {
+                hostReturnToLobby();
+            }
+            if (host_ && bigButton(kWebVersion ? "Menu" : "End session", w)) leaveSession();
         } else if (bigButton("Leave match", w)) {
             leaveSession();
         }

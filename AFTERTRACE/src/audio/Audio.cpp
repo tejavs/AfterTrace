@@ -2,6 +2,7 @@
 
 #include "audio/Mix.h"
 #include "core/Log.h"
+#include "core/Paths.h"
 
 #include <windows.h>
 #include <xaudio2.h>
@@ -19,7 +20,7 @@ constexpr float kEchoCutoffHz = 2600.0f;
 }
 
 bool Audio::init(const std::wstring& folder, bool mute) {
-    std::ifstream list(folder + L"sounds.cfg");
+    std::ifstream list(filePath(folder + L"sounds.cfg"));
     std::string line;
     size_t files = 0;
     while (std::getline(list, line)) {

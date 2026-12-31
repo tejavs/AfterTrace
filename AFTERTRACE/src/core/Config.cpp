@@ -1,5 +1,6 @@
 #include "core/Config.h"
 #include "core/Log.h"
+#include "core/Paths.h"
 
 #include <cstdlib>
 #include <fstream>
@@ -15,7 +16,7 @@ static std::string trim(const std::string& s) {
 
 bool Config::load(const std::wstring& path) {
     path_ = path;
-    std::ifstream in(path);
+    std::ifstream in(filePath(path));
     if (!in) {
         logf("Config: %ls not found, using defaults", path.substr(path.find_last_of(L"\\/") + 1).c_str());
         return false;
@@ -62,7 +63,7 @@ bool Config::getBool(const char* key, bool fallback) const {
 bool Config::saveValues(const std::vector<std::pair<std::string, std::string>>& values) {
     std::vector<std::string> lines;
     {
-        std::ifstream in(path_);
+        std::ifstream in(filePath(path_));
         std::string line;
         while (std::getline(in, line)) lines.push_back(line);
     }
@@ -84,7 +85,7 @@ bool Config::saveValues(const std::vector<std::pair<std::string, std::string>>& 
     for (size_t i = 0; i < values.size(); ++i)
         if (!written[i]) lines.push_back(values[i].first + " = " + values[i].second);
 
-    std::ofstream out(path_, std::ios::trunc);
+    std::ofstream out(filePath(path_), std::ios::trunc);
     if (!out) return false;
     for (const std::string& line : lines) out << line << "\n";
     for (const auto& kv : values) values_[kv.first] = kv.second;

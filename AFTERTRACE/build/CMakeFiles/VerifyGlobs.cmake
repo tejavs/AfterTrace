@@ -179,6 +179,7 @@ endif()
 # AT_SIM_SOURCES at CMakeLists.txt:38 (file)
 file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/core/*.h")
 set(OLD_GLOB
+  "E:/Repos/PcGames/AFTERTRACE/src/core/Build.h"
   "E:/Repos/PcGames/AFTERTRACE/src/core/Config.h"
   "E:/Repos/PcGames/AFTERTRACE/src/core/Json.h"
   "E:/Repos/PcGames/AFTERTRACE/src/core/Log.h"
@@ -369,6 +370,7 @@ endif()
 file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/platform/*.cpp")
 set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/platform/Input.cpp"
+  "E:/Repos/PcGames/AFTERTRACE/src/platform/Ui.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/platform/Window.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
@@ -396,6 +398,7 @@ endif()
 file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/platform/*.h")
 set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/platform/Input.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/platform/Ui.h"
   "E:/Repos/PcGames/AFTERTRACE/src/platform/Window.h"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
@@ -449,6 +452,7 @@ endif()
 # AT_GAME_SOURCES at CMakeLists.txt:56 (file)
 file(GLOB_RECURSE NEW_GLOB LIST_DIRECTORIES false "E:/Repos/PcGames/AFTERTRACE/src/render/*.h")
 set(OLD_GLOB
+  "E:/Repos/PcGames/AFTERTRACE/src/render/Cull.h"
   "E:/Repos/PcGames/AFTERTRACE/src/render/RenderTypes.h"
   "E:/Repos/PcGames/AFTERTRACE/src/render/Renderer.h"
   "E:/Repos/PcGames/AFTERTRACE/src/render/Shaders.h"
@@ -483,6 +487,7 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Grenade.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Map.cpp"
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Movement.cpp"
+  "E:/Repos/PcGames/AFTERTRACE/src/sim/Progress.cpp"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")
@@ -514,6 +519,8 @@ set(OLD_GLOB
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Grenade.h"
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Map.h"
   "E:/Repos/PcGames/AFTERTRACE/src/sim/Movement.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/sim/Progress.h"
+  "E:/Repos/PcGames/AFTERTRACE/src/sim/Training.h"
   )
 if(NOT "${NEW_GLOB}" STREQUAL "${OLD_GLOB}")
   message("-- GLOB mismatch!")

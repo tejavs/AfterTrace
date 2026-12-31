@@ -1,0 +1,6 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web", "runtimeExecutable": "node", "runtimeArgs": ["tools/serve_web.mjs", "8090"], "port": 8090 }
+  ]
+}

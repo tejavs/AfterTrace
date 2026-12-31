@@ -27,7 +27,7 @@ struct MeshVertex {
     DirectX::XMFLOAT2 uv;
     uint32_t color = 0xFFFFFFFF;  // RGBA8 (vertex colour, linear)
     uint8_t joints[4] = {0, 0, 0, 0};
-    DirectX::XMFLOAT4 weights{0, 0, 0, 0};
+    DirectX::XMFLOAT4 weights{0, 0, 0, 0};  // unskinned map scenes: w = 2 means xyz is this vertex's colour
 };
 
 struct Material {
@@ -47,6 +47,10 @@ struct Primitive {
     uint32_t firstIndex = 0;
     uint32_t indexCount = 0;
     int material = -1;
+    // Map scenes: the space this part fills, so parts outside the view can be left out.
+    bool bounded = false;
+    bool coarse = false;  // the simplified version of a part, for when it is far away
+    DirectX::XMFLOAT3 boundsMin{0, 0, 0}, boundsMax{0, 0, 0};
 };
 
 struct MeshData {

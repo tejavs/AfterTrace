@@ -37,6 +37,9 @@
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Input.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Ui.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Window.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
@@ -84,7 +87,13 @@
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Input.h">
       <Filter>Header Files</Filter>
     </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Ui.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Window.h">
+      <Filter>Header Files</Filter>
+    </ClInclude>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\render\Cull.h">
       <Filter>Header Files</Filter>
     </ClInclude>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\render\RenderTypes.h">

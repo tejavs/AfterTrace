@@ -39,6 +39,8 @@ class CharacterKit {
 public:
     // charactersDir: assets\models\characters\ (with trailing slash).
     bool load(Renderer& renderer, const std::wstring& charactersDir);
+    // Loads one outfit that was missing before and has arrived since (browser version). True if it did.
+    bool loadArrived(Renderer& renderer, const std::wstring& charactersDir);
     bool loaded() const { return mannequin_.handle >= 0; }
     bool outfitLoaded(int outfit) const;
 
@@ -62,6 +64,7 @@ private:
         bool hasHold = false;
     };
     static bool findHold(Character& c);
+    void shareHold();
     bool loadCharacter(Renderer& r, const std::wstring& path, bool outfit, Character& c);
     const Character& pick(int outfit) const;
 

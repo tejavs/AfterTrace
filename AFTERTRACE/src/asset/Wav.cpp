@@ -1,4 +1,5 @@
 #include "asset/Wav.h"
+#include "core/Paths.h"
 
 #include <cstring>
 #include <fstream>
@@ -43,7 +44,7 @@ bool parseWav(const std::string& b, WavData& out, std::string& error) {
 }
 
 bool loadWav(const std::wstring& path, WavData& out, std::string& error) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(filePath(path), std::ios::binary);
     if (!in) {
         error = "cannot read file";
         return false;

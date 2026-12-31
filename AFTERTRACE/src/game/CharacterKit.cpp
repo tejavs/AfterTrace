@@ -2,10 +2,13 @@
 
 #include "asset/Animation.h"
 #include "asset/Retarget.h"
+#include "core/Build.h"
 #include "core/Log.h"
+#include "core/Paths.h"
 #include "render/Renderer.h"
 
 #include <chrono>
+#include <filesystem>
 
 using namespace DirectX;
 
@@ -148,12 +151,34 @@ bool CharacterKit::load(Renderer& renderer, const std::wstring& dir) {
     if (loadCharacter(renderer, dir + L"UAL1_Standard.glb", false, mannequin_))
         logf("Character: mannequin loaded, %zu clips", mannequin_.model.clips.size());
     int count = 0;
+    std::error_code ec;
     for (int i = 0; i < kOutfitCount; ++i)
-        count += loadCharacter(renderer, dir + L"outfits\\" + kOutfits[i].file + L".gltf", true, outfits_[i]);
-    // Every outfit shares the rig, so the hold found on one works for all of them.
+        if (!kWebVersion || std::filesystem::exists(filePath(dir + L"outfits\\" + kOutfits[i].file + L".gltf"), ec))
+            count += loadCharacter(renderer, dir + L"outfits\\" + kOutfits[i].file + L".gltf", true, outfits_[i]);
+    shareHold();
+    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
+    logf("Character: %d/%d outfits loaded (%.0f ms)", count, kOutfitCount, ms);
+    return loaded();
+}
+
+bool CharacterKit::loadArrived(Renderer& renderer, const std::wstring& dir) {
+    for (int i = 0; i < kOutfitCount; ++i) {
+        Character& c = outfits_[static_cast<size_t>(i)];
+        const std::wstring path = dir + L"outfits\\" + kOutfits[i].file + L".gltf";
+        std::error_code ec;
+        if (c.handle >= 0 || !std::filesystem::exists(filePath(path), ec)) continue;
+        if (!loadCharacter(renderer, path, true, c)) continue;
+        shareHold();
+        return true;
+    }
+    return false;
+}
+
+// Every outfit shares the rig, so the hold found on one works for all of them.
+void CharacterKit::shareHold() {
     const Character* donor = nullptr;
     for (Character& c : outfits_)
-        if (c.handle >= 0 && findHold(c) && !donor) donor = &c;
+        if (c.handle >= 0 && (c.hasHold || findHold(c)) && !donor) donor = &c;
     if (donor) {
         const std::string& bone = donor->model.nodes[static_cast<size_t>(donor->handNode)].name;
         for (Character& c : outfits_) {
@@ -162,11 +187,7 @@ bool CharacterKit::load(Renderer& renderer, const std::wstring& dir) {
             c.hold = donor->hold;
             c.hasHold = c.handNode >= 0;
         }
-        logf("Character: guns are held by %s", bone.c_str());
     }
-    const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-    logf("Character: %d/%d outfits loaded (%.0f ms)", count, kOutfitCount, ms);
-    return loaded();
 }
 
 bool CharacterKit::outfitLoaded(int outfit) const {

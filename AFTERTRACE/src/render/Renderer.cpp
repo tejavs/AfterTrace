@@ -35,7 +35,6 @@ struct FrameConstants {
 };
 
 // Linear-space colours (the back buffer view is sRGB).
-const XMFLOAT4 kFogColor{0.008f, 0.010f, 0.030f, 0.022f};
 
 ComPtr<ID3DBlob> compile(const char* src, size_t len, const char* entry, const char* target) {
     return Renderer::compileShader(src, len, entry, target);
@@ -330,6 +329,8 @@ void Renderer::beginFrame(const Camera& cam, float timeSeconds) {
 
     FrameConstants fc;
     XMStoreFloat4x4(&fc.viewProj, XMMatrixTranspose(view * proj));
+    XMStoreFloat4x4(&viewProj_, view * proj);
+    eye_ = cam.pos;
     fc.camPos = {cam.pos.x, cam.pos.y, cam.pos.z, timeSeconds};
     XMStoreFloat4(&fc.lightDir, XMVector3Normalize(XMVectorSet(-0.55f, -0.62f, 0.56f, 0)));
     fc.fog = kFogColor;

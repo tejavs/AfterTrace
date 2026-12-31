@@ -26,6 +26,7 @@ Or open the folder in Visual Studio (CMake project) and build the `Aftertrace` t
 | `src/render` | Direct3D 11 renderer and HLSL shaders (boxes, glow effects, lit/skinned/hologram models) |
 | `src/asset` | Asset library (no graphics): glTF 2.0, OBJ and WAV loaders, skeletons, animation sampling, blending, retargeting |
 | `src/audio` | Sound effects (XAudio2) and stereo placement |
+| `src/web` | Browser version of the Windows-only parts (see below) |
 | `src/sim` | Simulation library (no graphics): maps, collision, player movement, weapons and shooting |
 | `src/net` | Network library: protocol, host server, client, LAN discovery, client prediction |
 | `src/game` | App state machine (menus, lobby, match), local player, UI |
@@ -238,6 +239,33 @@ status line; --record <folder> <n> saves frames for a GIF (from --shot-at-match 
 
 Settings (`user.cfg`), `aftertrace.log` and screenshots are kept in `%LOCALAPPDATA%\AFTERTRACE` (`userDir`). A
 `user.cfg` next to the exe (versions before 1.0.0) is copied there on first launch.
+
+## Browser version (in progress, for CrazyGames)
+The same C++ is compiled to WebAssembly; `src/web/` holds the browser twins of the Windows-only parts. It plays practice
+matches against bots inside the page; there is no network yet.
+- Build: `python -I tools/build_web.py` (into `build-web/site`). It finds Emscripten in `EMSDK_ROOT` or inside an
+  installed Unity WebGL module. Try it: `node tools/serve_web.mjs`, then open http://localhost:8090.
+- Differences in shared code hang on `kWebVersion` (`src/core/Build.h`): one-click Play, training, levels, no LAN menus.
+- **Training** (`src/sim/Training.h`, `App::updateTraining`): the first Play. A bot with `BotParams::training` walks between
+  two spots the host finds in front of the player (`HostServer::findPatrol`), never shoots and has 40 health. Its real
+  position is shown while the idea is explained. Always on Ruins Courtyard.
+- **Levels** (`src/sim/Progress.*`): 10 XP a kill, 20 a match, 30 a win, 50 for the first match of a day. Levels 2 to 16
+  unlock 8 characters and 7 colours (tracers and your scoreboard name). Saved with the settings in the browser's storage.
+- **Downloads**: the page starts with Ruins Courtyard and 3 characters (6.7 MB); `characters`, `station` and `rooftops`
+  packs follow while playing (19.5 MB in all, compressed). `App::filesArrived` picks them up; bots wear only what has arrived.
+- Page options: `?auto` (straight into a match), `&bots=7`, `&skill=2`, `&seconds=30` (match length), `&scale=0.6` (3D resolution), `&mute`.
+- Speed: `node tools/perf_web.mjs` runs a match with 7 bots in Edge and prints frame times.
+- `RendererWeb` + `ShadersWeb.h` (WebGL 2) must stay in step with `Renderer` + `Shaders.h` (Direct3D 11). The 3D
+  picture is drawn into an sRGB texture first, so glow blends the same way as on Windows.
+- `PlatformWeb` (window, mouse lock, keys by position), `UiWeb` (Dear ImGui), `AudioWeb` (Web Audio), `NetWeb`
+  (stand-ins for ENet and discovery). `compat/` has the few Windows names the shared code uses.
+- Shared code opens files with `filePath()`, and reaches the UI backend through `platform/Ui.h`.
+
+## Drawing the maps
+`MapScene::bake` puts a map into one model. Plain-coloured materials are merged (the colour is kept per vertex), and the
+model is cut into 8 m squares, each in full and in simplified form (corners within 14 cm merged). `SceneView`
+(`src/render/Cull.h`) draws the squares in view, simplified beyond 18 m. Pieces are never split between squares: thin
+walls have both sides in one place, and the drawing order decides which shows.
 
 ## Release on itch.io (1.0.0)
 Public name: **Aftertrace: Echoes of the Unseen**. The version comes from `project(... VERSION x.y.z)` in

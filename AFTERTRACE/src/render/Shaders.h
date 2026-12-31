@@ -197,6 +197,7 @@ PSIn VSMain(VSIn i) {
     o.nrm = mul(float4(n, 0), world).xyz;
     o.uv = i.uv;
     o.vcol = i.vcol;
+    if (params.x < 0.5 && i.weights.w > 1.5) o.vcol.rgb *= i.weights.xyz;  // map scenes: colour per vertex
     return o;
 }
 

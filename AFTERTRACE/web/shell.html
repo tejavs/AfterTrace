@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aftertrace: Echoes of the Unseen</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #080a18; overflow: hidden; -webkit-user-select: none; user-select: none; }
+  canvas { display: block; width: 100vw; height: 100vh; outline: none; }
+  #load { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+          gap: 14px; background: #080a18; color: #e6f0ff; font: 16px system-ui, sans-serif; text-align: center; }
+  #load h1 { margin: 0; font-size: clamp(26px, 6vw, 56px); letter-spacing: .04em; }
+  #load p { margin: 0; color: #33d9ff; }
+  #bar { width: min(60vw, 420px); height: 6px; border-radius: 3px; background: #16203a; overflow: hidden; }
+  #fill { width: 0; height: 100%; background: #33d9ff; transition: width .15s; }
+</style>
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="load"><h1>AFTERTRACE</h1><p id="text">Nobody is seen. Everyone is traced.</p><div id="bar"><div id="fill"></div></div></div>
+<script>
+  const t0 = performance.now();
+  const fill = document.getElementById('fill'), text = document.getElementById('text');
+  // The other maps and characters, one after another, once the game is running.
+  async function loadPacks() {
+    for (const name of ['characters', 'station', 'rooftops']) {
+      for (let tries = 0; tries < 3; ++tries) {
+        try {
+          const r = await fetch(name + '.pack');
+          if (!r.ok) throw new Error(r.status);
+          const b = await r.arrayBuffer(), n = new DataView(b).getUint32(0, true);
+          let at = 4 + n;
+          for (const [path, size] of JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n)))) {
+            Module.FS.mkdirTree('/' + path.slice(0, path.lastIndexOf('/')));
+            Module.FS.writeFile('/' + path, new Uint8Array(b, at, size));
+            at += size;
+          }
+          window.packCount = (window.packCount || 0) + 1;
+          break;
+        } catch (e) { await new Promise(ok => setTimeout(ok, 3000)); }
+      }
+    }
+  }
+  window.gameReady = () => { loadPacks(); window.gameLoadMs = Math.round(performance.now() - t0); document.getElementById('load').remove(); document.getElementById('canvas').focus(); };
+  window.gameFailed = m => { text.textContent = m; };
+  document.addEventListener('contextmenu', e => e.preventDefault());
+  var Module = {
+    canvas: document.getElementById('canvas'),
+    setStatus: s => { const m = /\((\d+)\/(\d+)\)/.exec(s); if (m) fill.style.width = 100 * m[1] / m[2] + '%'; },
+    onAbort: () => window.gameFailed('The game stopped unexpectedly. Reload the page to try again.')
+  };
+</script>
+{{{ SCRIPT }}}
+</body>
+</html>

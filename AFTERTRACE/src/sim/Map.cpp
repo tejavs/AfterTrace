@@ -1,7 +1,8 @@
 #include "sim/Map.h"
 #include "core/Log.h"
 
-#include <windows.h>
+#include "core/Paths.h"
+#include <filesystem>
 
 #include <algorithm>
 #include <cmath>
@@ -20,7 +21,7 @@ std::wstring dirOf(const std::wstring& path) {
 }
 
 bool readAll(const std::wstring& path, std::string& out) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(filePath(path), std::ios::binary);
     if (!in) return false;
     std::ostringstream ss;
     ss << in.rdbuf();
@@ -68,7 +69,7 @@ const PieceKit::Def* PieceKit::find(const std::string& name) const {
 }
 
 bool loadPieceKit(const std::wstring& path, PieceKit& out) {
-    std::ifstream in(path);
+    std::ifstream in(filePath(path));
     if (!in) {
         logf("Kit: could not open kit file");
         return false;
@@ -141,21 +142,18 @@ bool readMapBytes(const std::wstring& path, std::string& out) {
 
 std::vector<std::string> listMaps(const std::wstring& dir) {
     std::vector<std::string> names;
-    WIN32_FIND_DATAW fd;
-    HANDLE h = FindFirstFileW((dir + L"*.map").c_str(), &fd);
-    if (h == INVALID_HANDLE_VALUE) return names;
-    do {
-        std::string n;
-        for (const wchar_t* c = fd.cFileName; *c; ++c) n.push_back(*c < 128 ? static_cast<char>(*c) : '_');
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(filePath(dir), ec)) {
+        if (entry.path().extension() != ".map") continue;
+        const std::string n = entry.path().filename().string();
         if (safeName(n)) names.push_back(n);
-    } while (FindNextFileW(h, &fd));
-    FindClose(h);
+    }
     std::sort(names.begin(), names.end());
     return names;
 }
 
 bool loadMap(const std::wstring& path, MapData& out) {
-    std::ifstream in(path);
+    std::ifstream in(filePath(path));
     if (!in) {
         logf("Map: could not open map file");
         return false;

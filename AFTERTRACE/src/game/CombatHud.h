@@ -31,6 +31,7 @@ public:
     void onHitConfirm(const net::HitConfirm& h);
     void onKill(const net::KillInfo& k);
     void setScores(const std::vector<net::ScoreLine>& s) { scores_ = s; }
+    void setPersonalColor(DirectX::XMFLOAT3 c) { personal_ = c; }  // your tracers and your name
     void setRounds(uint8_t rounds, uint8_t round) {  // multi-round matches: the scoreboard shows round wins
         rounds_ = rounds;
         round_ = round;
@@ -94,6 +95,7 @@ private:
     std::vector<Tracer> tracers_;
     std::vector<FeedLine> feed_;
     std::vector<net::ScoreLine> scores_;
+    DirectX::XMFLOAT3 personal_{1.0f, 0.86f, 0.55f};
     uint8_t rounds_ = 1, round_ = 1;
     bool reduceFlashes_ = false;
     int replayEchoes_ = 0;

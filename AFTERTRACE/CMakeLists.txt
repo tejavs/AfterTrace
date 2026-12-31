@@ -32,7 +32,7 @@ target_link_libraries(imgui PUBLIC d3d11 d3dcompiler dwmapi)
 
 # ---------------------------------------------------------------- game code
 set(AT_DEFINES UNICODE _UNICODE NOMINMAX WIN32_LEAN_AND_MEAN AT_VERSION_STRING="${AT_VERSION}")
-set(AT_OPTIONS /W4 /permissive- /utf-8 /MP)
+set(AT_OPTIONS /W4 /permissive- /utf-8 /MP /wd4127)  # 4127: "if (kWebVersion && ...)" is meant to be constant
 
 # Simulation library: rules, movement, collision, maps. No graphics, window or network code.
 file(GLOB_RECURSE AT_SIM_SOURCES CONFIGURE_DEPENDS

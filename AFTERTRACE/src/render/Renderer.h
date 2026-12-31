@@ -1,4 +1,7 @@
 #pragma once
+#ifdef __EMSCRIPTEN__
+#include "web/RendererWeb.h"
+#else
 #include <windows.h>
 #include <d3d11.h>
 #include <DirectXMath.h>
@@ -109,6 +112,8 @@ private:
     ComPtr<ID3D11SamplerState> sampler_;
     ComPtr<ID3D11ShaderResourceView> whiteTex_;
     std::vector<GpuModel> models_;
+    DirectX::XMFLOAT3 eye_{};
+    DirectX::XMFLOAT4X4 viewProj_{};  // this frame's, for culling
 
     int width_ = 0, height_ = 0;
     bool vsync_ = true;
@@ -117,3 +122,5 @@ private:
 };
 
 } // namespace at
+
+#endif // !__EMSCRIPTEN__

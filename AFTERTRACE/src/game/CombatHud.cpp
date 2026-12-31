@@ -1,5 +1,7 @@
 #include "game/CombatHud.h"
 
+#include "core/Build.h"
+
 #include "game/EchoView.h"
 
 #include <imgui.h>
@@ -164,7 +166,7 @@ void CombatHud::buildFx(std::vector<FxVertex>& out, Vec3 eye) const {
     for (const Tracer& t : tracers_) {
         const float a = 1.0f - t.age / kTracerSeconds;
         std::vector<Vec3> line{t.a, t.b};
-        fx::addFacingRibbon(out, line, t.width, eye, {1.0f, 0.86f, 0.55f}, 0.9f * a, 2.0f);
+        fx::addFacingRibbon(out, line, t.width, eye, personal_, 0.9f * a, 2.0f);
         fx::addBox(out, t.b, {0.06f, 0.06f, 0.06f}, 0, {1.0f, 0.7f, 0.35f, 0.8f * a}, 5.0f);
     }
 }
@@ -258,7 +260,7 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
                           : (p.flags & 4) ? rgba(1.0f, 0.85f, 0.3f, a) : rgba(1.0f, 1.0f, 1.0f, a);
         shadowText(dl, size, ImVec2(px, py), col, num);
         if (p.flags & 4) {
-            const float hs = font * 0.8f;
+            const float hs = std::max(font * 0.8f, 11.0f);
             const ImVec2 hts = textSize(hs, "HEADSHOT");
             shadowText(dl, hs, ImVec2(p.side < 0 ? px + ts.x - hts.x : px, py + ts.y - 2.0f * s), rgba(1.0f, 0.85f, 0.3f, a),
                        "HEADSHOT");
@@ -320,7 +322,7 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
         const int ow = ws.loadout[other];
         std::snprintf(buf, sizeof(buf), "[%d] %s  %s", static_cast<int>(other) + 1, weaponName(ow),
                       ws.reload[other] > 0 ? "reloading" : "");
-        shadowText(dl, font * 0.85f, ImVec2(right - textSize(font * 0.85f, buf).x, yy - font * 2.4f),
+        shadowText(dl, std::max(font * 0.85f, 11.0f), ImVec2(right - textSize(std::max(font * 0.85f, 11.0f), buf).x, yy - font * 2.4f),
                    IM_COL32(170, 190, 205, 170), buf);
     }
 
@@ -494,7 +496,7 @@ void CombatHud::draw(ImDrawList* dl, float x, float y, float w, float h, const P
             if (me)
                 dl->AddRectFilled(ImVec2(p0.x + 8 * s, yy - 2 * s), ImVec2(p0.x + bw - 8 * s, yy + rowH - 6 * s),
                                   IM_COL32(60, 120, 160, 70), 4 * s);
-            const ImU32 col = me ? IM_COL32(255, 230, 140, 255) : rgba(pc.x, pc.y, pc.z, 1.0f);
+            const ImU32 col = me ? (kWebVersion ? rgba(personal_.x, personal_.y, personal_.z, 1.0f) : IM_COL32(255, 230, 140, 255)) : rgba(pc.x, pc.y, pc.z, 1.0f);
             std::snprintf(buf, sizeof(buf), "%d", rank);
             dl->AddText(ImVec2(p0.x + cols[0] * s, yy), IM_COL32(170, 190, 210, 230), buf);
             dl->AddText(ImVec2(p0.x + cols[1] * s, yy), col, name(l.id).c_str());

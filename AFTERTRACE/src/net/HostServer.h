@@ -62,6 +62,7 @@ public:
     // Bots (lobby only): replaces the current bots with `count` new ones (capped by free slots).
     // outfitCount: how many character outfits the game has (bots pick one at random).
     void setBots(int count, BotSkill skill, const BotParams& params, int outfitCount);
+    void setBotOutfits(std::vector<uint8_t> allowed) { botOutfits_ = std::move(allowed); }  // for the next setBots; empty = any
     int botCount() const;
     BotSkill botSkill() const { return botSkill_; }
     bool practice() const { return settings_.practice; }
@@ -196,7 +197,12 @@ private:
     // Bots
     BotSkill botSkill_ = BotSkill::Normal;
     BotParams botParams_;
+    std::vector<uint8_t> botOutfits_;
     void stepBots();
+    // Training: a stretch in front of the host's own player where a target can walk in full view.
+    bool findPatrol(Vec3 from, float yaw);
+    Vec3 patrolA_, patrolB_;
+    bool hasPatrol_ = false;
 
     EchoSettings echoSettings_;
     std::vector<Echo> pendingEchoes_;  // recorded, not yet old enough to show

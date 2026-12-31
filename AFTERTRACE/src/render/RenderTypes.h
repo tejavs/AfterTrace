@@ -4,6 +4,9 @@
 
 namespace at {
 
+// Night-blue fog (linear colour) and its density, shared by every renderer.
+inline constexpr DirectX::XMFLOAT4 kFogColor{0.008f, 0.010f, 0.030f, 0.022f};
+
 // Axis-aligned box drawn with the neon-edge arena shader.
 struct BoxInstance {
     DirectX::XMFLOAT3 center{};

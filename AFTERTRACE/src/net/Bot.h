@@ -24,6 +24,10 @@ struct BotParams {
     float fireConeDeg = 6.0f;   // fires once its aim is this close to where it wants to aim
     float memory = 4.0f;        // seconds a clue stays interesting
     bool useScan = false;       // uses Pulse Scan when it has no clue
+    // Training target: walks slowly between two spots, never shoots, goes down after a hit or two.
+    bool training = false;
+    static constexpr float kTrainingPace = 0.3f;    // share of walking speed
+    static constexpr float kTrainingHealth = 40.0f;
 
     static BotParams fromConfig(const Config& c, BotSkill skill);
 };
@@ -48,6 +52,7 @@ public:
     void seeEcho(const Echo& e, uint32_t tick);           // a public echo (or one of its own scan's) of someone else
     void onDamaged(Vec3 roughSource, uint32_t tick);       // hit: roughly where it came from
     InputCmd think(const BotView& v);                       // one command per tick
+    void setPatrol(Vec3 a, Vec3 b) { patrol_ = {a, b}; }      // training: the two spots
     uint32_t shotsFired() const { return shots_; }          // for the log and tests
 
 private:
@@ -86,6 +91,9 @@ private:
     uint32_t edgeUntil_ = 0;  // backing away from a drop: no jumping
     float detourYaw_ = 0;
     uint32_t shots_ = 0;
+    std::array<Vec3, 2> patrol_{};
+    size_t patrolLeg_ = 1;
+    InputCmd patrolStep(const BotView& v, InputCmd cmd);
 };
 
 } // namespace at::net

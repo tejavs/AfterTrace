@@ -1,5 +1,7 @@
 #include "asset/Obj.h"
+#include "core/Paths.h"
 
+#include <cstdlib>
 #include <algorithm>
 #include <charconv>
 #include <cmath>
@@ -15,7 +17,7 @@ namespace at {
 namespace {
 
 bool readText(const std::wstring& path, std::string& out) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(filePath(path), std::ios::binary);
     if (!f) return false;
     std::ostringstream ss;
     ss << f.rdbuf();
@@ -47,11 +49,21 @@ void tokens(std::string_view line, std::vector<std::string_view>& out) {
     }
 }
 
+#ifdef __EMSCRIPTEN__
+float toF(std::string_view s) {  // this compiler's library has no from_chars for floats
+    char b[40];
+    const size_t n = std::min(s.size(), sizeof(b) - 1);
+    std::copy_n(s.data(), n, b);
+    b[n] = 0;
+    return std::strtof(b, nullptr);
+}
+#else
 float toF(std::string_view s) {
     float v = 0;
     std::from_chars(s.data(), s.data() + s.size(), v);
     return v;
 }
+#endif
 
 int toI(std::string_view s) {
     int v = 0;

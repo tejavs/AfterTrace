@@ -1,5 +1,6 @@
 #include "net/HostServer.h"
 #include "core/Log.h"
+#include "core/Paths.h"
 #include "net/NetSystem.h"
 
 #include <enet/enet.h>
@@ -17,7 +18,7 @@ constexpr size_t kMaxCmdsPerTick = 8;
 constexpr size_t kMaxPendingCmds = 16;
 
 bool readFile(const std::wstring& path, std::string& out) {
-    std::ifstream in(path, std::ios::binary);
+    std::ifstream in(filePath(path), std::ios::binary);
     if (!in) return false;
     out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     return true;
@@ -309,6 +310,12 @@ void HostServer::respawn(Player& p, size_t spawnIndex) {
         p.start.spawnPos = p.state.pos;
         p.start.spawnYaw = s.yawDeg * 3.14159265f / 180.0f;
     }
+    if (p.bot && botParams_.training && hasPatrol_) {
+        p.state.pos = p.start.spawnPos = patrolA_;
+        p.health = BotParams::kTrainingHealth;
+        p.spawnProtected = false;
+        p.brain.setPatrol(patrolA_, patrolB_);
+    }
     p.recorder.reset(p.id, serverTick_, p.state.pos);
     if (p.bot) p.brain.onSpawn(p.state.pos, p.start.spawnYaw, serverTick_);
 }
@@ -355,6 +362,7 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
     pickupBackTick_.assign(map_.pickups.size(), 0);
     phase_ = Phase::Match;
     hasLocalResult_ = false;
+    hasPatrol_ = false;
     rules_.rounds = std::clamp<uint8_t>(rules_.rounds, 1, 9);
     round_ = 1;
     roundWinner_ = 255;
@@ -376,6 +384,8 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
         p.clone = {};
         p.state.abilities = {};
         p.score = 0;
+        if (p.bot && botParams_.training && !hasPatrol_)
+            if (const Player* me = find(kLocalId)) hasPatrol_ = findPatrol(me->state.pos, me->start.spawnYaw);
         if (p.bot) {
             p.lastQueuedSeq = p.lastProcessedSeq = 0;
             p.brain.reset(p.id, matchId_, botParams_);
@@ -394,6 +404,10 @@ bool HostServer::startMatch(const std::string& mapFile, const std::wstring& mapP
         w.u8(static_cast<uint8_t>(Msg::StartMatch));
         write(w, p.start);
         sendTo(p, w, kChannelReliable, true);
+    }
+    if (Player* me = find(kLocalId); me && hasPatrol_) {  // the target is straight ahead from the first moment
+        const Vec3 d = (patrolA_ + patrolB_) * 0.5f - me->state.pos;
+        me->start.spawnYaw = std::atan2(d.x, d.z);
     }
     rebuildLobby();
     broadcastScores();
@@ -1141,12 +1155,35 @@ void HostServer::setBots(int count, BotSkill skill, const BotParams& params, int
         b.ready = true;
         b.name = std::string("Bot ") + kNames[static_cast<size_t>(i) % std::size(kNames)];
         b.outfit = static_cast<uint8_t>(next(static_cast<uint32_t>(std::clamp(outfitCount, 1, kMaxOutfits))));
+        if (!botOutfits_.empty()) b.outfit = botOutfits_[b.outfit % botOutfits_.size()];
         b.loadout[0] = static_cast<uint8_t>(next(kWeaponCount));
         b.loadout[1] = static_cast<uint8_t>((b.loadout[0] + 1 + next(kWeaponCount - 1)) % kWeaponCount);
         players_.push_back(b);
     }
     rebuildLobby();
     logf("Host: %d %s bot%s", count, botSkillName(skill), count == 1 ? "" : "s");
+}
+
+bool HostServer::findPatrol(Vec3 from, float yaw) {
+    const Vec3 eye = from + Vec3{0, params_.eyeHeight, 0};
+    for (float half : {4.0f, 3.2f, 2.5f})
+        for (float dist : {9.0f, 8.0f, 10.0f, 11.0f, 7.0f, 12.0f, 6.0f, 14.0f})
+            for (float turn : {0.0f, 0.3f, -0.3f, 0.6f, -0.6f, 1.0f, -1.0f, 1.5f, -1.5f}) {
+                const Vec3 mid = from + forwardXZ(yaw + turn) * dist, side = rightXZ(yaw + turn);
+                bool ok = true;
+                for (float s = -half - 0.6f; ok && s <= half + 0.6f; s += 0.4f) {
+                    const Vec3 p = mid + side * s;
+                    ok = !world_.overlapsAny(playerBox(p + Vec3{0, 0.05f, 0}, params_)) &&
+                         world_.segmentBlocked(p + Vec3{0, 0.2f, 0}, p - Vec3{0, 0.3f, 0}) &&
+                         !world_.segmentBlocked(eye, p + Vec3{0, 0.4f, 0}) && !world_.segmentBlocked(eye, p + Vec3{0, 1.5f, 0});
+                }
+                if (!ok) continue;
+                patrolA_ = mid - side * half;
+                patrolB_ = mid + side * half;
+                return true;
+            }
+    logf("Host: no room for a training target here");
+    return false;
 }
 
 void HostServer::stepBots() {

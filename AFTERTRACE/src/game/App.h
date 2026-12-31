@@ -10,6 +10,8 @@
 #include "game/WeaponModels.h"
 #include "net/Discovery.h"
 #include "net/GameClient.h"
+#include "sim/Progress.h"
+#include "sim/Training.h"
 #include "net/HostServer.h"
 #include "net/NetSystem.h"
 #include "platform/Input.h"
@@ -74,6 +76,7 @@ public:
     void render(float alpha, float timeSeconds);  // world + UI (call between renderer begin/end)
 
     bool quitRequested() const { return quit_; }
+    void filesArrived();    // browser version: more maps or characters finished downloading
     bool inMatch() const { return screen_ == Screen::Match; }
     float matchSeconds() const { return inMatch() ? matchTicks_ / 60.0f : 0.0f; }
 
@@ -280,6 +283,30 @@ private:
     void playEcho(const Echo& e);
     void playHit(const net::HitConfirm& h);
     void playKill(const net::KillInfo& k);
+    // Browser version: one-click start, training, levels (sim/Progress.h, sim/Training.h)
+    void drawWebMenu();
+    void quickPlay();
+    void startTraining();
+    void endTraining();
+    void updateTraining(float dt);
+    void drawTraining(ImDrawList* dl);
+    void drawLevel(float width);
+    void drawNews();
+    void addNews(const std::vector<Reward>& got);
+    void setPersonalColor(int color);
+    Training training_;
+    bool trained_ = false;
+    bool trainingHit_ = false, trainingKill_ = false;
+    float trainingYaw_ = 0;
+    Vec3 trainingPos_, trainingTarget_;
+    float trainingTargetYaw_ = 0;
+    Progress progress_;
+    int personalColor_ = 0;
+    int matchXp_ = 0;                      // earned in this match, for the results
+    std::vector<std::string> news_;        // "Unlocked: Farmer"
+    double newsAt_ = -100;
+    std::string lastMap_;                  // the map picked last time
+    bool charactersDue_ = false;
     MapData lobbyMap_;
     CollisionWorld lobbyWorld_;
     int lobbyScene_ = -1;

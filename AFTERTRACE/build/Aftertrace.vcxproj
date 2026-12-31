@@ -98,6 +98,7 @@
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -168,6 +169,7 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <BufferSecurityCheck></BufferSecurityCheck>
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -240,6 +242,7 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <BufferSecurityCheck></BufferSecurityCheck>
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -313,6 +316,7 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -456,8 +460,11 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\main.cpp" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Input.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Input.h" />
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Ui.cpp" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Ui.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Window.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\platform\Window.h" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\render\Cull.h" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\render\RenderTypes.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\render\Renderer.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\render\Renderer.h" />

@@ -5,8 +5,10 @@ You only see **echoes**: hologram afterimages of where other players were about 
 shooting, getting hit). Read `README.md` for the technical design and `docs/ROADMAP.md` for milestones.
 
 ## Current state (2026-12-30)
-- **Version:** 1.0.0, public name "Aftertrace: Echoes of the Unseen", being released on itch.io (page text and images
-  in `docs/itch/`, upload with `tools/itch.ps1`). A CrazyGames version is wanted later; it is not planned yet. Milestones M0–M9 done (M9: sound in `src/audio/`, background map loading, test report,
+- **Version:** 1.0.0, public name "Aftertrace: Echoes of the Unseen", live at
+  https://sai-teja.itch.io/aftertrace-echoes-of-the-unseen (page text in `docs/itch/`). A browser version for CrazyGames is in
+  progress: phases 1 and 2 are done except the covers and videos. The next Windows release should include the
+  results-screen fix and lighter maps made since 1.0.0. Plan: https://claude.ai/artifact/CcB8k9Rp7zk6uHeCx8cjJ1. Milestones M0–M9 done (M9: sound in `src/audio/`, background map loading, test report,
   handoff ZIP; M8: optional rounds, live standing + scoreboard, Settings menu
   with mouse/view/display/audio/key bindings in `src/game/Settings.*`), plus extras m7.1 (guide, countdown/timer/sudden death/
   results/rematch), m7.2 (Station Core and Neon Rooftops maps), m7.3 (Snare Grenade pick-ups),
@@ -14,7 +16,7 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
   m7.5 (an eliminated player's real body stays `combat.corpse_seconds` = 3 s, then dissolves),
   m7.6 (bots: Practice vs bots from the main menu, or bots in a LAN lobby; `src/net/Bot.*`, `bot.*` tuning).
 - **Build:** `dist\AFTERTRACE-1.0.0-win64.zip` is the only build kept (the user does not want the handoff ZIP there).
-- **Tests:** `ctest --test-dir build -C Release`: sim 91/91, net 155/155, asset 45/45.
+- **Tests:** `ctest --test-dir build -C Release`: sim 102/102, net 159/159, asset 47/47.
 - **Next:** no milestone is planned after M9. Act on playtest feedback; the two-PC checklist is in
   `docs/TEST_REPORT.md`. Assists stay in code, 0 points and hidden, for a later team mode.
 - **Never tested:** real play on two separate PCs; how the sounds sound (chosen by measurement, not by ear); how the grenade slow (45%, 8 s) and the rooftop bridge
@@ -26,7 +28,9 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
 
 ## Rules the user set
 - No game engine. Stack: C++20, CMake + VS2022 (v143), Win32 + raw input, Direct3D 11, ENet, Dear ImGui,
-  static CRT, own glTF/OBJ loaders. Keyboard and mouse only, Windows PC only. List every third-party
+  static CRT, own glTF/OBJ loaders. Keyboard and mouse only. Windows keeps LAN play;
+  the browser version is added beside it (bots first, online play only after CrazyGames' trial; web players unlock
+  characters and echo colours by playing). List every third-party
   library and art pack, with its licence, in `docs/DEPENDENCIES.md`.
 - The user starts milestones explicitly ("Start M<n>"). Don't begin one unasked.
 - Keep only the latest build in `dist`: delete older ZIPs and folders after packaging.
@@ -52,6 +56,14 @@ shooting, getting hit). Read `README.md` for the technical design and `docs/ROAD
 - Tests: `ctest --test-dir build -C Release` (`-V` for each check).
 - Net test sections need increasing host input sequence numbers: Abilities 2000000, grenades 2500000,
   match flow 3000000. The Bots section uses its own hosts (ports +10) and runs last.
+
+## Browser version
+- Build `python -I tools/build_web.py` (about 40 s; needs the WebGL module of Unity 6000.3.10f1 or `EMSDK_ROOT`). Preview:
+  `.claude/launch.json` "web", port 8090. Speed: `node tools/perf_web.mjs`. Options such as `?auto&bots=7`: see README.
+- A change to `Renderer.cpp` / `Shaders.h` needs the same change in `src/web/RendererWeb.cpp` / `ShadersWeb.h`.
+- In shared code: open files with `filePath()`, no Windows calls (put them behind `src/platform`), no threads.
+- Web-only behaviour hangs on `kWebVersion` (`src/core/Build.h`). Training, levels and download packs: see README.
+- The preview pane refuses mouse capture and runs at 30 fps; test the mouse in a real browser.
 
 ## Running and screenshots
 Launch from `build/Release` (`AFTERTRACE.exe`), always with `--portable` (else it uses the user's own settings in

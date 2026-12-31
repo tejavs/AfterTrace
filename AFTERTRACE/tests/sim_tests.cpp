@@ -8,6 +8,8 @@
 #include "sim/Grenade.h"
 #include "sim/Map.h"
 #include "sim/Movement.h"
+#include "sim/Progress.h"
+#include "sim/Training.h"
 
 #include <cmath>
 #include <cstdio>
@@ -24,7 +26,7 @@ constexpr float kPi = 3.14159265f;
 int g_failures = 0;
 int g_checks = 0;
 
-void check(bool ok, const char* what, float value) {
+void check(bool ok, const char* what, float value = 0) {
     ++g_checks;
     std::printf("  [%s] %s (value %.3f)\n", ok ? "PASS" : "FAIL", what, value);
     if (!ok) ++g_failures;
@@ -458,6 +460,48 @@ int main() {
         Fixture ta;
         ta.load();
         check(raycastFraction(ta.world, {0, 1.6f, -17}, {0, 1.6f, 25}) < 1.0f, "shots stop at the central platform", 0);
+    }
+
+    std::printf("Levels and unlocks (browser version)\n");
+    {
+        check(Progress::levelOf(0) == 1 && Progress::levelOf(39) == 1 && Progress::levelOf(40) == 2, "level 2 comes at 40 XP");
+        bool rising = true;
+        for (int l = 2; l < 40; ++l) rising = rising && Progress::xpForLevel(l + 1) - Progress::xpForLevel(l) > Progress::xpForLevel(l) - Progress::xpForLevel(l - 1);
+        check(rising, "every level takes a little longer");
+        Progress p;
+        int freeOutfits = 0, freeColors = 0;
+        for (int i = 0; i < 11; ++i) freeOutfits += p.outfitUnlocked(i);
+        for (int i = 0; i < 8; ++i) freeColors += p.colorUnlocked(i);
+        check(freeOutfits == 3 && freeColors == 1, "a new player has 3 characters and 1 colour");
+        int earned = 0;
+        const auto got = p.finishMatch(false, 100, earned);
+        check(earned == 70 && got.size() == 1 && got[0].level == 2, "the first match of the day unlocks something at once");
+        p.finishMatch(true, 100, earned);
+        check(earned == 50, "later matches pay without the daily extra");
+        p.add(100000);
+        bool all = true;
+        for (int i = 0; i < 11; ++i) all = all && p.outfitUnlocked(i);
+        for (int i = 0; i < 8; ++i) all = all && p.colorUnlocked(i);
+        check(all && !p.next(), "everything can be unlocked");
+    }
+    std::printf("Training steps (browser version)\n");
+    {
+        Training t;
+        t.begin();
+        auto run = [&](Training::Seen s, float seconds) { for (float x = 0; x < seconds; x += 0.05f) t.update(s, 0.05f); };
+        run({}, 5);
+        check(t.step() == Training::Step::Move, "waits for the player to move");
+        run({0.3f, 0.05f}, 1);
+        check(t.step() == Training::Step::Echo && t.showTarget(), "then explains the echo and shows the target");
+        run({0, 0, true}, 5);
+        check(t.step() == Training::Step::Lead, "then asks to shoot ahead");
+        run({}, 6);
+        const bool hidden = !t.showTarget();
+        run({}, 10);
+        check(hidden && t.showTarget(), "helps again if nothing is hit");
+        t.update({0, 0, false, true, true}, 0.05f);
+        run({}, 4);
+        check(t.finished(), "an elimination completes it");
     }
 
     std::printf("\n%d/%d checks passed\n", g_checks - g_failures, g_checks);

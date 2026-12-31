@@ -9,6 +9,7 @@
 #include "audio/Mix.h"
 #include "core/Config.h"
 #include "core/Json.h"
+#include "render/Cull.h"
 
 #include <cmath>
 #include <algorithm>
@@ -292,6 +293,18 @@ int main() {
                   frontH1 - frontH0);
         }
         check(lengths[0] < lengths[1] && lengths[1] < lengths[2], "pistol < scatter blaster < rail shooter in length");
+    }
+
+    std::printf("View culling\n");
+    {
+        XMFLOAT4X4 vp;  // at the origin, looking along +Z, 90 degrees wide
+        XMStoreFloat4x4(&vp, XMMatrixLookToLH(XMVectorZero(), XMVectorSet(0, 0, 1, 0), XMVectorSet(0, 1, 0, 0)) *
+                                 XMMatrixPerspectiveFovLH(XM_PIDIV2, 1.0f, 0.05f, 400.0f));
+        const Frustum f(vp);
+        auto box = [&](float x, float y, float z) { return f.sees({x - 1, y - 1, z - 1}, {x + 1, y + 1, z + 1}); };
+        check(box(0, 0, 10) && box(9.5f, 0, 10) && box(0, 0, 0), "boxes in view, at the edge and around the camera are drawn");
+        check(!box(0, 0, -10) && !box(20, 0, 10) && !box(-20, 0, 10) && !box(0, 20, 10) && !box(0, 0, 500),
+              "boxes behind, beside, above and too far are not");
     }
 
     std::printf("Sounds\n");

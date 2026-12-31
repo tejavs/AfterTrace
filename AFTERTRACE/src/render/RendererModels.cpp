@@ -3,6 +3,7 @@
 #include "asset/Animation.h"
 #include "core/Log.h"
 #include "render/Renderer.h"
+#include "render/Cull.h"
 #include "render/Shaders.h"
 
 #include <wincodec.h>
@@ -208,6 +209,7 @@ void Renderer::drawModel(int handle, const XMFLOAT4X4& world, const std::vector<
         }
     }
 
+    const SceneView view(viewProj_, eye_);
     const XMMATRIX worldM = XMLoadFloat4x4(&world);
     for (size_t ni = 0; ni < g.nodes.size(); ++ni) {
         const ModelNode& node = g.nodes[ni];
@@ -224,7 +226,17 @@ void Renderer::drawModel(int handle, const XMFLOAT4X4& world, const std::vector<
         ctx_->IASetVertexBuffers(0, 1, &vb, &stride, &offset);
         ctx_->IASetIndexBuffer(mesh.ib.Get(), DXGI_FORMAT_R32_UINT, 0);
 
-        for (const Primitive& p : mesh.primitives) {
+        for (size_t pi = 0; pi < mesh.primitives.size(); ++pi) {
+            const Primitive& p = mesh.primitives[pi];
+            if (!view.draws(p)) continue;
+            // Neighbouring parts with the same material go out in one call.
+            uint32_t count = p.indexCount;
+            while (p.bounded && pi + 1 < mesh.primitives.size()) {
+                const Primitive& q = mesh.primitives[pi + 1];
+                if (q.material != p.material || !view.draws(q)) break;
+                count += q.indexCount;
+                ++pi;
+            }
             const Material* mat = p.material >= 0 && static_cast<size_t>(p.material) < g.materials.size()
                                       ? &g.materials[static_cast<size_t>(p.material)] : nullptr;
             ID3D11ShaderResourceView* srv = whiteTex_.Get();
@@ -249,7 +261,7 @@ void Renderer::drawModel(int handle, const XMFLOAT4X4& world, const std::vector<
             std::memcpy(m.pData, &oc, sizeof(oc));
             ctx_->Unmap(objectCB_.Get(), 0);
             ctx_->PSSetShaderResources(0, 1, &srv);
-            ctx_->DrawIndexed(p.indexCount, p.firstIndex, 0);
+            ctx_->DrawIndexed(count, p.firstIndex, 0);
         }
     }
     ctx_->OMSetBlendState(nullptr, factor, 0xFFFFFFFF);

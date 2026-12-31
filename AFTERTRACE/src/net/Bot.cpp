@@ -151,6 +151,19 @@ void BotBrain::pickRoamGoal(const BotView& v) {
     goalUntil_ = v.tick + static_cast<uint32_t>(randRange(8.0f, 14.0f) * kTickRate);
 }
 
+InputCmd BotBrain::patrolStep(const BotView& v, InputCmd cmd) {
+    Vec3 d = patrol_[patrolLeg_] - v.self->pos;
+    if (lengthXZ(d) < 0.5f) {
+        patrolLeg_ ^= 1;
+        d = patrol_[patrolLeg_] - v.self->pos;
+    }
+    yaw_ = std::atan2(d.x, d.z);
+    cmd.yaw = yaw_;
+    // Keys are on or off, so a slow walk is made of short steps.
+    cmd.forward = static_cast<float>(v.tick % 10) < BotParams::kTrainingPace * 10.0f ? 1 : 0;
+    return cmd;
+}
+
 InputCmd BotBrain::think(const BotView& v) {
     InputCmd cmd;
     cmd.seq = ++seq_;
@@ -161,6 +174,8 @@ InputCmd BotBrain::think(const BotView& v) {
         cmd.pitch = pitch_;
         return cmd;
     }
+
+    if (p_.training) return patrolStep(v, cmd);
 
     const Clue* target = pickTarget(v);
     const Vec3 eye = self.pos + Vec3{0, v.move->eyeHeight, 0};

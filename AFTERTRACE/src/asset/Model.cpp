@@ -1,4 +1,5 @@
 #include "asset/Model.h"
+#include "core/Paths.h"
 
 #include "core/Json.h"
 
@@ -43,7 +44,7 @@ void mirrorMatrix(XMFLOAT4X4& m) {
 }
 
 bool readFile(const std::wstring& path, std::vector<uint8_t>& out) {
-    std::ifstream f(path, std::ios::binary);
+    std::ifstream f(filePath(path), std::ios::binary);
     if (!f) return false;
     f.seekg(0, std::ios::end);
     out.resize(static_cast<size_t>(f.tellg()));

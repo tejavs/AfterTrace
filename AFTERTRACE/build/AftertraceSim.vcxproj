@@ -86,6 +86,7 @@
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -130,6 +131,7 @@
       <BufferSecurityCheck></BufferSecurityCheck>
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -176,6 +178,7 @@
       <BufferSecurityCheck></BufferSecurityCheck>
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -223,6 +226,7 @@
       <CallingConvention></CallingConvention>
       <ConformanceMode>true</ConformanceMode>
       <DebugInformationFormat>ProgramDatabase</DebugInformationFormat>
+      <DisableSpecificWarnings>4127</DisableSpecificWarnings>
       <ExceptionHandling>Sync</ExceptionHandling>
       <FloatingPointModel></FloatingPointModel>
       <ForceConformanceInForLoopScope></ForceConformanceInForLoopScope>
@@ -316,6 +320,7 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     </CustomBuild>
   </ItemGroup>
   <ItemGroup>
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Build.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Config.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\core\Config.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\core\Json.cpp" />
@@ -337,6 +342,9 @@ if %errorlevel% neq 0 goto :VCEnd</Command>
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Map.h" />
     <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Movement.cpp" />
     <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Movement.h" />
+    <ClCompile Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Progress.cpp" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Progress.h" />
+    <ClInclude Include="E:\Repos\PcGames\AFTERTRACE\src\sim\Training.h" />
   </ItemGroup>
   <ItemGroup />
   <ItemGroup>

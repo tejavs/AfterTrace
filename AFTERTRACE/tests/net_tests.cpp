@@ -983,6 +983,39 @@ int main() {
         check(falls <= 1, "bots rarely fall off the rooftops");
         check(least > 30.0f, "...and still get around up there");
 
+        std::printf("Training target\n");
+        practice.returnToLobby();
+        BotParams train;
+        train.training = true;
+        practice.setBots(1, BotSkill::Easy, train, 6);
+        const uint8_t dummy = practice.lobby().players.back().id;
+        for (const char* map : {"ruins_courtyard.map"}) {  // where training always takes place
+            check(practice.startMatch(map, widen(root + "/assets/maps/" + map), params, echoSettings, combat, false, error), map);
+            const uint32_t shotsBefore = practice.botShots();
+            const Vec3 me = practice.snapshotFor(HostServer::kLocalId).self.pos;
+            const float yaw = practice.matchStartFor(HostServer::kLocalId).spawnYaw;
+            float nearest = 1e9f, farthest = 0, widest = 0, path = 0;
+            Vec3 prev = practice.snapshotFor(dummy).self.pos;
+            size_t echoes = 0;
+            for (int t = 0; t < 20 * kTickRate; ++t) {
+                practice.tick(1.0f / kTickRate);
+                const Vec3 p = practice.snapshotFor(dummy).self.pos, d = p - me;
+                path += lengthXZ(p - prev);
+                prev = p;
+                nearest = std::min(nearest, lengthXZ(d));
+                farthest = std::max(farthest, lengthXZ(d));
+                widest = std::max(widest, std::fabs(std::remainder(std::atan2(d.x, d.z) - yaw, 6.2831853f)));
+                echoes += practice.takeLocalEchoes().size();
+            }
+            std::printf("  target: %.1f to %.1f m away, %.0f degrees to the side at most, %.1f m/s, %zu echoes\n", nearest, farthest,
+                        widest * 57.3f, path / 20.0f, echoes);
+            check(nearest > 4.0f && farthest < 17.0f && widest < 0.79f, "the training target stays in front of the player");
+            check(path > 25.0f && path < 60.0f && echoes >= 5, "it walks slowly and leaves echoes");
+            check(practice.botShots() == shotsBefore, "it never shoots");
+            practice.returnToLobby();
+        }
+        practice.setBots(4, BotSkill::Hard, BotParams::fromConfig(config, BotSkill::Hard), 6);
+
         std::printf("Rounds\n");
         practice.returnToLobby();
         MatchRules rr;
